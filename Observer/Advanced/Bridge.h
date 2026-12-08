@@ -18,6 +18,7 @@ int obs_kernel_ready(void);
 uint64_t obs_kernel_base(void);
 uint64_t obs_kernel_slide(void);
 int obs_offsets_ready(void);
+const char *obs_proc_chain(pid_t pid);
 uint64_t obs_proc_task(pid_t pid);
 uint64_t obs_proc_pmap(pid_t pid);
 uint64_t obs_proc_base_probe(pid_t pid);
