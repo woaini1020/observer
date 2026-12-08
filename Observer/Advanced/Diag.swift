@@ -77,6 +77,15 @@ enum Diagnostics {
         out.append(CheckResult(name: "attach", ok: proc.attached,
                                detail: proc.attached ? "pid \(proc.pid)" : "未连接，先点启动"))
 
+        // 可枚举的 App（用来确认游戏的真实 bundle id）
+        let apps = OBRProcess.runningApps()
+        var ids: [String] = []
+        for a in apps where ids.count < 6 {
+            if let bid = a["bundleID"] as? String { ids.append(bid) }
+        }
+        out.append(CheckResult(name: "可枚举 App", ok: apps.count > 0,
+                               detail: "\(apps.count) 个 · \(ids.joined(separator: ", "))"))
+
         // 1. GNames
         var namesOK = false
         var namesDetail = "DFM.gNames = 0（未扫描/未保存）"
@@ -258,4 +267,5 @@ enum Diagnostics {
         }
     }
 }
+
 
