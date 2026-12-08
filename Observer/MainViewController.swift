@@ -153,6 +153,19 @@ final class MainViewController: UIViewController {
             view.addSubview(v)
         }
 
+        // 悬浮窗开关
+        let floatBtn = UIButton(type: .system)
+        floatBtn.setTitle("悬浮", for: .normal)
+        floatBtn.titleLabel?.font = Theme.font(12, .semibold)
+        floatBtn.setTitleColor(Theme.mint, for: .normal)
+        floatBtn.layer.borderWidth = 1
+        floatBtn.layer.borderColor = Theme.mint.withAlphaComponent(0.4).cgColor
+        floatBtn.layer.cornerRadius = 10
+        floatBtn.frame = CGRect(x: view.bounds.width - 78, y: 56, width: 64, height: 32)
+        floatBtn.autoresizingMask = [.flexibleLeftMargin, .flexibleBottomMargin]
+        floatBtn.addTarget(self, action: #selector(toggleFloating), for: .touchUpInside)
+        view.addSubview(floatBtn)
+
         espOverlay.frame = view.bounds
         espOverlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(espOverlay)
@@ -274,6 +287,37 @@ final class MainViewController: UIViewController {
             quickFreeze.isOn = false
         }
     }
+
+    // MARK: - 悬浮窗
+
+    @objc private func toggleFloating() {
+        let ov = OBROverlay.shared
+        if ov.attached {
+            ov.detach()
+            Diag.shared.log("悬浮窗已关闭", tag: "🪟")
+            return
+        }
+
+        let ok = ov.attach(toBundleID: CheatRuntime.shared.targetBundleID)
+        let privateScene = ov.usingPrivateScene
+        Diag.shared.log("悬浮 attach=\(ok) privateScene=\(privateScene)", tag: "🪟")
+
+        guard ok else {
+            showAlert("悬浮窗创建失败", "FrontBoard 未接受本次 attach。\n通常是 entitlement 不足或系统版本限制。")
+            return
+        }
+
+        ov.setOverlayView(FloatingOverlay.shared)
+
+        if !privateScene {
+            showAlert("已启用应用内悬浮", "当前只能在观测者自己的界面里悬浮，无法盖到游戏上。\n真正跨应用悬浮需要 FrontBoard 场景被系统接受（本机拒绝了）。")
+        }
+    }
+
+    private func showAlert(_ title: String, _ message: String) {
+        let a = UIAlertController(title: title, message: message, preferredStyle: .alert)
+        a.addAction(UIAlertAction(title: "知道了", style: .default))
+        present(a, animated: true)
+    }
+
 }
-
-
