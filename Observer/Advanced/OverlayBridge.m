@@ -88,7 +88,7 @@ extern int proc_pidpath(int pid, void *buffer, unsigned int buffersize);
     return s;
 }
 
-- (BOOL)attachToBundleID:(NSString *)bundleID {
+- (BOOL)attachOverlayToBundleID:(NSString *)bundleID {
     self.targetBundleID = bundleID;
     Class mgrClass = NSClassFromString(@"FBSceneManager");
     Class defClass = NSClassFromString(@"FBSMutableSceneDefinition");
@@ -240,6 +240,7 @@ static IOHIDEventRef (*s_digitizer_finger)(double, int, int, int, int, double);
 }
 
 @end
+
 
 
 
