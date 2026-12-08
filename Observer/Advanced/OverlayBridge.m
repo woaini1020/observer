@@ -89,6 +89,33 @@ extern int proc_pidpath(int pid, void *buffer, unsigned int buffersize);
     return -1;
 }
 
++ (BOOL)hasEntitlement:(NSString *)key {
+    static void *(*createTask)(CFAllocatorRef) = NULL;
+    static CFTypeRef (*copyValue)(void *, CFStringRef, CFErrorRef *) = NULL;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        void *h = dlopen("/System/Library/Frameworks/Security.framework/Security", RTLD_LAZY);
+        if (h) {
+            createTask = dlsym(h, "SecTaskCreateFromSelf");
+            copyValue = dlsym(h, "SecTaskCopyValueForEntitlement");
+        }
+    });
+    if (!createTask || !copyValue) return NO;
+
+    void *task = createTask(NULL);
+    if (!task) return NO;
+    CFTypeRef v = copyValue(task, (__bridge CFStringRef)key, NULL);
+    BOOL ok = NO;
+    if (v) {
+        if (CFGetTypeID(v) == CFBooleanGetTypeID()) {
+            ok = CFBooleanGetValue((CFBooleanRef)v);
+        }
+        CFRelease(v);
+    }
+    CFRelease((CFTypeRef)task);
+    return ok;
+}
+
 + (NSArray<NSDictionary<NSString *, id> *> *)appsMatching:(NSString *)keyword {
     NSArray *all = [self runningApps];
     if (keyword.length == 0) return all;
@@ -284,6 +311,7 @@ static IOHIDEventRef (*s_digitizer_finger)(double, int, int, int, int, double);
 }
 
 @end
+
 
 
 
