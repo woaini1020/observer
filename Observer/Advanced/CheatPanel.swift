@@ -72,6 +72,7 @@ final class CheatPanel: UIViewController {
     private let saveLogButton = UIButton(type: .system)
     private let clearLogButton = UIButton(type: .system)
     private let pickProcessButton = UIButton(type: .system)
+    private let kernelButton = UIButton(type: .system)
 
     init(overlay: ESPOverlayView) {
         self.overlay = overlay
@@ -476,12 +477,13 @@ final class CheatPanel: UIViewController {
         logView.text = "点「自检」开始逐级检查\n日志同时写入 Documents/observer.log"
         card.addSubview(logView)
 
-        let bw = (w - 20 - 24) / 4
+        let bw = (w - 20 - 24) / 5
         let buttons: [(UIButton, String, Selector, CGFloat)] = [
             (diagButton, "自检", #selector(runDiagnostics), 10),
-            (pickProcessButton, "选进程", #selector(pickProcess), 10 + bw + 6),
-            (saveLogButton, "日志", #selector(showLogPath), 10 + (bw + 6) * 2),
-            (clearLogButton, "清空", #selector(clearLog), 10 + (bw + 6) * 3)
+            (kernelButton, "内核", #selector(runKernel), 10 + bw + 6),
+            (pickProcessButton, "选进程", #selector(pickProcess), 10 + (bw + 6) * 2),
+            (saveLogButton, "日志", #selector(showLogPath), 10 + (bw + 6) * 3),
+            (clearLogButton, "清空", #selector(clearLog), 10 + (bw + 6) * 4)
         ]
         for (b, title, sel, x) in buttons {
             b.setTitle(title, for: .normal)
@@ -514,6 +516,17 @@ final class CheatPanel: UIViewController {
             DispatchQueue.main.async {
                 self.logView.text = Diag.shared.text()
                 self.logView.scrollRangeToVisible(NSRange(location: self.logView.text.count - 1, length: 1))
+            }
+        }
+    }
+
+    @objc private func runKernel() {
+        logView.text = "正在尝试内核利用（失败可能导致设备重启）…"
+        DispatchQueue.global(qos: .userInitiated).async {
+            let msg = KernelBridge.initialize()
+            DispatchQueue.main.async {
+                self.logView.text = msg
+                Diag.shared.log(msg, tag: "🧠")
             }
         }
     }
