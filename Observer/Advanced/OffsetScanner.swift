@@ -135,7 +135,7 @@ final class OffsetScanner {
             if let d = proc.read(addr, size: 16) {
                 out.append("mach_vm_read OK \(d.count)B")
             } else {
-                out.append("mach_vm_read FAIL锛堢鍙ｅ湪浣嗚涓嶅嚭 鈫?鍐呮牳鎷掔粷锛?)
+                out.append("mach_vm_read FAIL (kernel refused)")
             }
         } else {
             out.append("mach_vm_region FAIL kr=\(kr3)")
