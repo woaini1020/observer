@@ -426,7 +426,18 @@ final class CheatPanel: UIViewController {
             DispatchQueue.main.async {
                 self.scanButton.isEnabled = true
                 if hits.isEmpty {
-                    self.scanStatus.text = "未找到，建议进对局后重扫"
+                    self.scanStatus.text = "未找到，正在探测引擎特征…"
+                    DispatchQueue.global(qos: .userInitiated).async {
+                        let probe = s.probeSignals()
+                        let mods = (CheatRuntime.shared.proc?.images() ?? []).prefix(6)
+                            .map { ($0.path as NSString).lastPathComponent }
+                            .joined(separator: ", ")
+                        Diag.shared.log("扫描无结果 · 特征探测[\(probe)] · 模块[\(mods)]", tag: "🔍")
+                        DispatchQueue.main.async {
+                            self.scanStatus.text = "未找到 · \(probe)"
+                            self.logView.text = "特征探测: \(probe)\n目标模块: \(mods)\n\n-> 把这两行发给我即可定位"
+                        }
+                    }
                     return
                 }
                 self.scanStatus.text = "完成，命中 \(hits.count) 项"
@@ -638,6 +649,7 @@ final class CheatPanel: UIViewController {
         }
     }
 }
+
 
 
 
