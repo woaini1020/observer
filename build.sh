@@ -44,6 +44,9 @@ if [ -d "$KSRC" ]; then
   # fun / kpf 下的 ObjC 与 C
   for f in "$KSRC"/fun/*.m "$KSRC"/fun/*.c "$KSRC"/fun/ppl/*.m "$KSRC"/kpf/*.m; do
     [ -f "$f" ] || continue
+    case "$(basename "$f")" in
+      grant_full_disk_access.m|vm_unaligned_copy_switch_race.c) continue ;;   # macOS 专用，iOS 无对应 API
+    esac
     o="$BUILD/$(basename "${f%.*}").o"
     if [[ "$f" == *.c ]]; then
       xcrun -sdk iphoneos clang "${KFLAGS[@]}" -c "$f" -o "$o"
