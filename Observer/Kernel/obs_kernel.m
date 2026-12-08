@@ -136,3 +136,97 @@ int obs_kernel_write(uint64_t kaddr, const void *src, uint64_t size)
 int obs_kernel_ready(void) { return g_kfd ? 1 : 0; }
 uint64_t obs_kernel_base(void) { return get_vm_kernel_link_addr(); }
 uint64_t obs_kernel_slide(void) { return g_kfd ? get_kslide() : 0; }
+
+// MARK: - 目标进程内存读取（页表遍历）
+
+#include "fun/proc.h"
+#include "fun/offsets.h"
+
+#define OBS_PAGE_MASK   0x0000FFFFFFFFC000ULL
+#define OBS_PAGE_SIZE   0x4000ULL          // 16K
+#define OBS_PAGE_OFF    0x3FFFULL
+
+uint64_t obs_proc_task(pid_t pid)
+{
+    if (!g_kfd) return 0;
+    uint64_t proc = getProc(pid);
+    if (!proc || proc == (uint64_t)-1) return 0;
+    uint64_t proc_ro = kread64(proc + off_p_proc_ro);
+    if (!proc_ro) return 0;
+    return kread64(proc_ro + off_p_ro_pr_task);
+}
+
+uint64_t obs_proc_pmap(pid_t pid)
+{
+    uint64_t task = obs_proc_task(pid);
+    if (!task) return 0;
+    uint64_t vmMap = kread64(task + 0x28);   // task->map
+    if (!vmMap) return 0;
+    return kread64(vmMap + 0x40);            // vm_map->pmap
+}
+
+/// 虚拟地址 -> 物理页基址（16K 页，4 级页表）
+static uint64_t obs_translate(uint64_t tte, uint64_t va)
+{
+    uint64_t i1 = (va >> 36) & 0xFFF;
+    uint64_t p1 = kread64(tte + i1 * 8);
+    if ((p1 & 0x3) != 0x3) return 0;
+
+    uint64_t t2 = p1 & OBS_PAGE_MASK;
+    if (!t2) return 0;
+    uint64_t i2 = (va >> 25) & 0x7FF;
+    uint64_t p2 = kread64(do_phystokv(t2) + i2 * 8);
+    if ((p2 & 0x3) != 0x3) return 0;
+
+    uint64_t t3 = p2 & OBS_PAGE_MASK;
+    if (!t3) return 0;
+    uint64_t i3 = (va >> 14) & 0x7FF;
+    uint64_t p3 = kread64(do_phystokv(t3) + i3 * 8);
+    if ((p3 & 0x3) != 0x3) return 0;
+
+    return p3 & OBS_PAGE_MASK;
+}
+
+int obs_proc_read(pid_t pid, uint64_t va, void *dst, uint64_t size)
+{
+    if (!g_kfd || !dst || size == 0) return -1;
+
+    static pid_t cachedPid = 0;
+    static uint64_t cachedTte = 0;
+    if (cachedPid != pid || !cachedTte) {
+        uint64_t pmap = obs_proc_pmap(pid);
+        if (!pmap) return -3;
+        cachedTte = kread64(pmap);      // pmap->tte
+        if (!cachedTte) return -4;
+        cachedPid = pid;
+    }
+
+    uint8_t *out = (uint8_t *)dst;
+    uint64_t done = 0;
+    while (done < size) {
+        uint64_t cur = va + done;
+        uint64_t pageBase = obs_translate(cachedTte, cur & ~OBS_PAGE_OFF);
+        if (!pageBase) return -5;
+        uint64_t inPage = cur & OBS_PAGE_OFF;
+        uint64_t n = OBS_PAGE_SIZE - inPage;
+        if (n > size - done) n = size - done;
+        do_kread(do_phystokv(pageBase + inPage), out + done, n);
+        done += n;
+    }
+    return 0;
+}
+
+uint64_t obs_proc_base_probe(pid_t pid)
+{
+    // 用 0x100000000 试一下能否翻译（返回物理页基址，0 表示不可读）
+    static pid_t cachedPid = 0;
+    static uint64_t tte = 0;
+    if (cachedPid != pid || !tte) {
+        uint64_t pmap = obs_proc_pmap(pid);
+        if (!pmap) return 0;
+        tte = kread64(pmap);
+        cachedPid = pid;
+    }
+    if (!tte) return 0;
+    return obs_translate(tte, 0x100000000ULL);
+}
