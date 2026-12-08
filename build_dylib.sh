@@ -1,4 +1,4 @@
-﻿#!/bin/bash
+#!/bin/bash
 # 编译注入用 dylib（macOS 上执行）
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
