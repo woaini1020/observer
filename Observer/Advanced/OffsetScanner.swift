@@ -43,7 +43,7 @@ final class OffsetScanner {
 
     /// 鍗曟鎵弿鏈€澶氳澶氬皯瀛楄妭锛岄槻姝㈡壂鍒板嚑涓?G 鍗℃
     var maxScanBytes: Int = 2048 * 1024 * 1024
-    // 璇婃柇璁℃暟鍣?    private(set) var dbgReadFail = 0
+    private(set) var dbgReadFail = 0
     private(set) var dbgChunks = 0
     private(set) var dbgBytes = 0
     private(set) var dbgRegionsScanned = 0
