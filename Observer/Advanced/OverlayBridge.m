@@ -1,4 +1,4 @@
-﻿#import "Bridge.h"
+#import "Bridge.h"
 
 // iOS SDK 不提供 libproc.h，符号存在于 libsystem，手动声明
 extern int proc_listpids(unsigned int type, unsigned int typeinfo, void *buffer, int buffersize);
@@ -147,6 +147,7 @@ extern int proc_pidpath(int pid, void *buffer, unsigned int buffersize);
 @property (nonatomic, assign) BOOL usingPrivateScene;
 @property (nonatomic, weak) UIView *overlayView;
 @property (nonatomic, strong) id fbScene;
+@property (nonatomic, copy) NSString *diagInfo;
 @property (nonatomic, copy) NSString *targetBundleID;
 @end
 
@@ -165,6 +166,30 @@ extern int proc_pidpath(int pid, void *buffer, unsigned int buffersize);
     Class defClass = NSClassFromString(@"FBSMutableSceneDefinition");
     Class identClass = NSClassFromString(@"FBSSceneIdentity");
     Class specClass = NSClassFromString(@"UIApplicationSceneSpecification");
+
+    NSMutableString *diag = [NSMutableString string];
+    [diag appendFormat:@"FBSceneManager=%@ ", mgrClass ? @"有" : @"无"];
+    [diag appendFormat:@"SceneDefinition=%@ ", defClass ? @"有" : @"无"];
+    [diag appendFormat:@"SceneIdentity=%@ ", identClass ? @"有" : @"无"];
+    [diag appendFormat:@"SceneSpec=%@ ", specClass ? @"有" : @"无"];
+    if (mgrClass) {
+        id mgr0 = ((id (*)(id, SEL))objc_msgSend)((id)mgrClass, NSSelectorFromString(@"sharedInstance"));
+        BOOL oneArg = [mgr0 respondsToSelector:NSSelectorFromString(@"createSceneWithDefinition:")];
+        BOOL twoArg = [mgr0 respondsToSelector:NSSelectorFromString(@"createSceneWithDefinition:transitionContext:")];
+        NSMutableString *sels = [NSMutableString string];
+        unsigned int cnt = 0;
+        Method *ms = class_copyMethodList(mgrClass, &cnt);
+        for (unsigned int i = 0; i < cnt; i++) {
+            NSString *nm = NSStringFromSelector(method_getName(ms[i]));
+            if ([nm containsString:@"createScene"] || [nm containsString:@"sceneWith"]) {
+                [sels appendFormat:@"%@|", nm];
+            }
+        }
+        if (ms) free(ms);
+        [diag appendFormat:@"\n  createScene1=%@ createScene2=%@\n  候选:%@",
+            oneArg ? @"YES" : @"NO", twoArg ? @"YES" : @"NO", sels.length ? sels : @"(无)"];
+    }
+    self.diagInfo = diag;
 
     if (mgrClass && defClass && identClass && specClass) {
         id mgr = ((id (*)(id, SEL))objc_msgSend)((id)mgrClass, NSSelectorFromString(@"sharedInstance"));
