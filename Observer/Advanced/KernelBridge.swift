@@ -22,6 +22,19 @@ enum KernelBridge {
         return r == 0 ? Data(buf) : nil
     }
 
+    /// 读目标进程内存（走内核页表遍历，不需要 task_for_pid）
+    static func readProcess(pid: Int32, addr: UInt64, size: Int) -> Data? {
+        guard ready, size > 0 else { return nil }
+        var buf = [UInt8](repeating: 0, count: size)
+        let r: Int32 = buf.withUnsafeMutableBytes { raw in
+            guard let base = raw.baseAddress else { return -1 }
+            return obs_proc_read(pid, addr, base, UInt64(size))
+        }
+        return r == 0 ? Data(buf) : nil
+    }
+
+    static func procBaseProbe(pid: Int32) -> UInt64 { obs_proc_base_probe(pid) }
+
     static func write(_ addr: UInt64, data: Data) -> Bool {
         guard ready, !data.isEmpty else { return false }
         var buf = [UInt8](data)
