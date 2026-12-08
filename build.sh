@@ -19,7 +19,6 @@ mkdir -p "$APP"
 
 SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
 
-echo "==> 编译 ObjC 桥接（FrontBoard 悬浮 / IOHID 注入 / 进程枚举）"
 OBJ_FILES=()
 if [ -f "$ADV/OverlayBridge.m" ]; then
   xcrun -sdk iphoneos clang \
@@ -73,10 +72,6 @@ xcrun -sdk iphoneos swiftc \
   -framework UIKit -framework Foundation -framework AVFoundation -framework IOKit \
   -framework CoreGraphics -framework Metal -framework MetalKit \
   -framework QuartzCore -framework IOSurface -framework CoreVideo \
-  -Xlinker -weak_framework -Xlinker FrontBoard \
-  -Xlinker -weak_framework -Xlinker FrontBoardServices \
-  -Xlinker -weak_framework -Xlinker BackBoardServices \
-  -Xlinker -weak_framework -Xlinker RunningBoardServices \
   -o "$APP/$APP_NAME" \
   "${SWIFT_SOURCES[@]}" \
   "${OBJ_FILES[@]}"
