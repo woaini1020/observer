@@ -286,3 +286,54 @@ final class TabBar: UIView {
         onAction?()
     }
 }
+
+/// 带数值显示的滑杆行（面板用）
+final class SliderRow: UIView {
+
+    var onChange: ((CGFloat) -> Void)?
+    private let titleLabel = UILabel()
+    private let valueLabel = UILabel()
+    private let slider = UISlider()
+    private let formatter: String
+
+    init(title: String, min minValue: Float, max maxValue: Float, value: Float, format: String) {
+        self.formatter = format
+        super.init(frame: .zero)
+
+        titleLabel.text = title
+        titleLabel.font = Theme.font(13, .semibold)
+        titleLabel.textColor = Theme.ink
+
+        valueLabel.font = Theme.mono(12, .bold)
+        valueLabel.textColor = Theme.mint
+        valueLabel.textAlignment = .right
+        valueLabel.text = String(format: format, value)
+
+        slider.minimumValue = minValue
+        slider.maximumValue = maxValue
+        slider.value = value
+        slider.minimumTrackTintColor = Theme.mint
+        slider.maximumTrackTintColor = UIColor(white: 1, alpha: 0.12)
+        slider.addTarget(self, action: #selector(changed), for: .valueChanged)
+
+        addSubview(titleLabel)
+        addSubview(valueLabel)
+        addSubview(slider)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        titleLabel.frame = CGRect(x: 0, y: 0, width: bounds.width * 0.5, height: 18)
+        valueLabel.frame = CGRect(x: bounds.width * 0.5, y: 0, width: bounds.width * 0.5, height: 18)
+        slider.frame = CGRect(x: 0, y: 20, width: bounds.width, height: 26)
+    }
+
+    var value: CGFloat { CGFloat(slider.value) }
+
+    @objc private func changed() {
+        valueLabel.text = String(format: formatter, slider.value)
+        onChange?(CGFloat(slider.value))
+    }
+}
