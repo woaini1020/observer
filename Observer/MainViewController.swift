@@ -303,14 +303,14 @@ final class MainViewController: UIViewController {
         Diag.shared.log("悬浮 attach=\(ok) privateScene=\(privateScene)", tag: "🪟")
 
         guard ok else {
-            showAlert("悬浮窗创建失败", "FrontBoard 未接受本次 attach。\n通常是 entitlement 不足或系统版本限制。")
+            showAlert("悬浮窗创建失败", (ov.diagInfo ?? "无诊断信息"))
             return
         }
 
         ov.setOverlayView(FloatingOverlay.shared)
 
         if !privateScene {
-            showAlert("已启用应用内悬浮", "当前只能在观测者自己的界面里悬浮，无法盖到游戏上。\n真正跨应用悬浮需要 FrontBoard 场景被系统接受（本机拒绝了）。")
+            showAlert("已启用应用内悬浮", "只能在本应用界面内悬浮，盖不到游戏。\n\n诊断：\n" + (ov.diagInfo ?? "无"))
         }
     }
 
