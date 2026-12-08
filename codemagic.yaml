@@ -1,0 +1,43 @@
+# Codemagic CI —— 免费 macOS (M2) 编译 Observer
+# 在 codemagic.io 用 GitHub 登录 → Add application → 选 woaini1020/observer → Start new build
+
+workflows:
+  observer-tipa:
+    name: Observer tipa
+    instance_type: mac_mini_m2
+    max_build_duration: 40
+    environment:
+      xcode: latest
+      cocoapods: default
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+    scripts:
+      - name: Show toolchain
+        script: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+      - name: Build .app and .tipa
+        script: |
+          set -e
+          chmod +x build.sh
+          ./build.sh
+      - name: Verify tipa
+        script: |
+          set -e
+          f=$(find . -name '*.tipa' | head -1)
+          python3 - <<PY
+          import zipfile, os
+          p = "$f"
+          z = zipfile.ZipFile(p)
+          names = [i.filename for i in z.infolist()]
+          assert all(n.startswith("Payload/") for n in names), names[:5]
+          assert z.testzip() is None
+          print(p, os.path.getsize(p), "bytes", len(names), "entries")
+          PY
+    artifacts:
+      - "**/*.tipa"
+      - build/**/*.app
