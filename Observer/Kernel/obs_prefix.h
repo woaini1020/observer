@@ -22,7 +22,6 @@
 #include <sys/ioctl.h>
 
 #include <mach/mach.h>
-#include <mach/mach_vm.h>
 #include <mach-o/loader.h>
 #include <mach-o/nlist.h>
 
