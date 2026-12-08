@@ -1,4 +1,4 @@
-#!/bin/bash
+﻿#!/bin/bash
 # 观测者 Observer —— 一键构建 .app 并打成 .tipa（在 macOS 上执行）
 # 依赖：Xcode Command Line Tools（xcode-select --install）+ python3
 set -euo pipefail
@@ -56,14 +56,21 @@ for f in "$SRC"/AppIcon60x60@2x.png "$SRC"/AppIcon60x60@3x.png; do
   [ -f "$f" ] && cp "$f" "$APP/"
 done
 
-echo "==> 伪签名（TrollStore 安装时会重签，这里只为本地自签调试）"
+echo "==> 签名（必须携带 task_for_pid-allow，否则读不了游戏内存）"
+ENT="$SRC/entitlements.plist"
 if command -v ldid >/dev/null 2>&1; then
-  ldid -S"$SRC/entitlements.plist" "$APP/$APP_NAME" 2>/dev/null || ldid -S "$APP/$APP_NAME"
+  ldid -S"$ENT" "$APP/$APP_NAME"
+  echo "   ldid 签名完成"
 else
-  echo "   (未找到 ldid，跳过；不影响 TrollStore 安装)"
+  echo "   未装 ldid，改用 codesign 临时签名（同样带 entitlement）"
+  codesign -s - --entitlements "$ENT" --force --deep "$APP" 2>&1 | tail -2
 fi
+
+echo "==> 校验签名内 entitlement"
+codesign -d --entitlements :- "$APP" 2>/dev/null | tr -d '\n' | sed 's/></>\n</g' | grep -E "task_for_pid|platform-application|cs.debugger|system-task" || echo "   ⚠️ 没读出预期 entitlement，务必检查"
 
 echo "==> 打包 .tipa"
 python3 "$ROOT/pack_tipa.py" --app "$APP" --out "$ROOT/Observer.tipa"
 
 echo "==> 完成: $ROOT/Observer.tipa  (显示名: $DISPLAY_NAME)"
+
