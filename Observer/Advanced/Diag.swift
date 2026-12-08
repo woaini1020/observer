@@ -77,6 +77,17 @@ enum Diagnostics {
         out.append(CheckResult(name: "attach", ok: proc.attached,
                                detail: proc.attached ? "pid \(proc.pid)" : "未连接，先点启动"))
 
+        // 目标进程的模块列表（判断引擎：UnityFramework=Unity，否则多为 UE/自研）
+        if proc.attached {
+            let imgs = proc.images()
+            var mods: [String] = []
+            for i in imgs.prefix(8) {
+                mods.append((i.path as NSString).lastPathComponent)
+            }
+            out.append(CheckResult(name: "目标模块", ok: imgs.count > 0,
+                                   detail: "\(imgs.count) 个 · \(mods.joined(separator: ", "))"))
+        }
+
         // 签名权限（决定 task_for_pid 能不能用）
         let tfp = OBRProcess.hasEntitlement("task_for_pid-allow")
         let plat = OBRProcess.hasEntitlement("platform-application")
@@ -273,6 +284,7 @@ enum Diagnostics {
         }
     }
 }
+
 
 
 
