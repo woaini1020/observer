@@ -42,7 +42,7 @@ final class OffsetScanner {
     var progress: ((Double, Phase) -> Void)?
 
     /// 单次扫描最多读多少字节，防止扫到几个 G 卡死
-    var maxScanBytes: Int = 320 * 1024 * 1024
+    var maxScanBytes: Int = 2048 * 1024 * 1024
     private var scanned: Int = 0
 
     init(proc: RemoteProcess) {
@@ -411,6 +411,14 @@ final class OffsetScanner {
                 guard let chunk = proc.read(region.start + offset, size: chunkSize) else { break }
                 let bytes = [UInt8](chunk)
                 if bytes.count < n { break }
+
+                // 第一个 chunk 全 0 视作零页区（vm_allocate 出来的），整块跳过
+                if offset == 0 && !bytes.isEmpty {
+                    var allZero = true
+                    let probeLen = min(4096, bytes.count)
+                    for idx in 0..<probeLen where bytes[idx] != 0 { allZero = false; break }
+                    if allZero { break }
+                }
 
                 var i = 0
                 while i + n <= bytes.count {
