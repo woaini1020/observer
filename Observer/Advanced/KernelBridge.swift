@@ -26,7 +26,7 @@ enum KernelBridge {
 
     /// 读目标进程内存（走内核页表遍历，不需要 task_for_pid）
     /// 内核读失败后置位，避免每次扫描都重试
-    private static var kernelReadBroken = false
+    private static var kernelReadBroken = true   // 内核页表读返回全零，默认禁用
 
     static func readProcess(pid: Int32, addr: UInt64, size: Int) -> Data? {
         if kernelReadBroken { return nil }
