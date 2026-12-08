@@ -91,6 +91,54 @@ final class OffsetScanner {
         return hits
     }
 
+    /// 进程外读取诊断：判断 task 端口是否真的可用
+    func diagnose(_ proc: RemoteProcess) -> [String] {
+        var out: [String] = []
+        guard proc.attached else { return ["未 attach"] }
+
+        var bi = task_basic_info_data_t()
+        var bc = mach_msg_type_number_t(MemoryLayout<task_basic_info_data_t>.size / MemoryLayout<integer_t>.size)
+        let kr1: kern_return_t = withUnsafeMutablePointer(to: &bi) { p in
+            p.withMemoryRebound(to: integer_t.self, capacity: Int(bc)) {
+                task_info(proc.task, task_flavor_t(TASK_BASIC_INFO), $0, &bc)
+            }
+        }
+        out.append("TASK_BASIC_INFO " + (kr1 == KERN_SUCCESS ? "OK resident=\(bi.resident_size)" : "FAIL kr=\(kr1)"))
+
+        var dyld = [UInt32](repeating: 0, count: 8)
+        var dc = mach_msg_type_number_t(dyld.count)
+        let kr2: kern_return_t = dyld.withUnsafeMutableBufferPointer { bp -> kern_return_t in
+            guard let base = bp.baseAddress else { return KERN_FAILURE }
+            return base.withMemoryRebound(to: integer_t.self, capacity: bp.count) {
+                task_info(proc.task, task_flavor_t(TASK_DYLD_INFO), $0, &dc)
+            }
+        }
+        let dyldAddr = UInt64(dyld[0]) | (UInt64(dyld[1]) << 32)
+        out.append("TASK_DYLD_INFO " + (kr2 == KERN_SUCCESS ? "OK info=0x\(String(dyldAddr, radix: 16))" : "FAIL kr=\(kr2)"))
+
+        var addr: mach_vm_address_t = 0x100000000
+        var size: mach_vm_size_t = 0
+        var obj: mach_port_t = 0
+        var rc = mach_msg_type_number_t(MemoryLayout<vm_region_basic_info_data_64_t>.size / MemoryLayout<Int32>.size)
+        var rinfo = vm_region_basic_info_data_64_t()
+        let kr3: kern_return_t = withUnsafeMutablePointer(to: &rinfo) { ip in
+            ip.withMemoryRebound(to: Int32.self, capacity: Int(rc)) {
+                obr_vm_region(proc.task, &addr, &size, VM_REGION_BASIC_INFO_64, $0, &rc, &obj)
+            }
+        }
+        if kr3 == KERN_SUCCESS {
+            out.append("mach_vm_region OK base=0x\(String(addr, radix: 16)) size=\(size)")
+            if let d = proc.read(addr, size: 16) {
+                out.append("mach_vm_read OK \(d.count)B")
+            } else {
+                out.append("mach_vm_read FAIL（端口在但读不出 → 内核拒绝）")
+            }
+        } else {
+            out.append("mach_vm_region FAIL kr=\(kr3)")
+        }
+        return out
+    }
+
     /// 快速探测：内存里有没有 UE 名字池特征（判断引擎类型）
     func probeSignals(limitBytes: Int = 48 << 20) -> String {
         let saved = maxScanBytes
