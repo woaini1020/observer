@@ -1,4 +1,4 @@
-﻿#import <UIKit/UIKit.h>
+#import <UIKit/UIKit.h>
 #import <Foundation/Foundation.h>
 
 NS_ASSUME_NONNULL_BEGIN
@@ -16,6 +16,7 @@ int obs_kernel_read(uint64_t kaddr, void *dst, uint64_t size);
 int obs_kernel_write(uint64_t kaddr, const void *src, uint64_t size);
 int obs_kernel_ready(void);
 uint64_t obs_kernel_base(void);
+uint64_t obs_kernel_slide(void);
 
 /// 读取自身 entitlement（SecTask 私有接口，dlsym 调用）
 + (BOOL)hasEntitlement:(NSString *)key;
