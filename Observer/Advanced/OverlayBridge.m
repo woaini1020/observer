@@ -168,6 +168,9 @@ static void obsLoadPrivateFrameworks(void) {
     });
 }
 
+
+@implementation OBROverlay
+
 /// 列出运行时实际存在的 FBScene* 类，用于确认类名
 + (NSString *)sceneClassDump {
     NSMutableString *out = [NSMutableString string];
@@ -188,7 +191,7 @@ static void obsLoadPrivateFrameworks(void) {
     for (NSString *n in sorted) [out appendFormat:@"%@ ", n];
     return out.length ? out : @"(没有 FBScene* 类)";
 }
-@implementation OBROverlay
+
 
 + (OBROverlay *)shared {
     static OBROverlay *s;
@@ -227,7 +230,8 @@ static void obsLoadPrivateFrameworks(void) {
         [diag appendFormat:@"\n  createScene1=%@ createScene2=%@\n  候选:%@",
             oneArg ? @"YES" : @"NO", twoArg ? @"YES" : @"NO", sels.length ? sels : @"(无)"];
     }
-    [diag appendFormat:@"\n可用类: %@", [OBROverlay sceneClassDump]];`n    self.diagInfo = diag;
+    [diag appendFormat:@"\n可用类: %@", [OBROverlay sceneClassDump]];
+    self.diagInfo = diag;
 
     if (mgrClass && defClass && identClass && specClass) {
         id mgr = ((id (*)(id, SEL))objc_msgSend)((id)mgrClass, NSSelectorFromString(@"sharedInstance"));
