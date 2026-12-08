@@ -116,7 +116,18 @@ enum Diagnostics {
             for i in imgs.prefix(8) {
                 mods.append((i.path as NSString).lastPathComponent)
             }
-            out.append(CheckResult(name: "读写验证", ok: proc.machHeaderProbe().contains("✅"),
+            // 自扫：扫自己进程（前台活跃），验证扫描器本身是否正常
+        if let selfProc = { () -> RemoteProcess? in
+            let p = RemoteProcess(pid: getpid())
+            return p.attach() ? p : nil
+        }() {
+            let sc = OffsetScanner(proc: selfProc)
+            let probe = sc.probeSignals(limitBytes: 32 << 20)
+            let okSelf = !probe.contains("http=0") || !probe.contains("tencent=0")
+            out.append(CheckResult(name: "自扫验签", ok: okSelf, detail: probe))
+        }
+
+        out.append(CheckResult(name: "读写验证", ok: proc.machHeaderProbe().contains("✅"),
                                detail: proc.machHeaderProbe()))
 
         out.append(CheckResult(name: "目标模块", ok: imgs.count > 0,
