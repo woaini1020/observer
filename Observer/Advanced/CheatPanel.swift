@@ -624,7 +624,8 @@ final class CheatPanel: UIViewController {
         statusMain.text = msg
         statusPid.text = "pid \(runtime.pid)"
         runButton.setTitle("停止", for: .normal)
-        if runtime.running {
+        // 注入模式下绝不能再建 FrontBoard 场景：会直接把宿主进程杀掉
+        if runtime.running && !runtime.selfMode {
             _ = OBROverlay.shared.attach(toBundleID: runtime.targetBundleID)
             OBROverlay.shared.setOverlayView(overlay)
         }
@@ -651,6 +652,7 @@ final class CheatPanel: UIViewController {
         }
     }
 }
+
 
 
 
