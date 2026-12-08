@@ -32,6 +32,7 @@ int obs_proc_read(pid_t pid, uint64_t va, void *dst, uint64_t size);
 @property (class, nonatomic, readonly) OBROverlay *shared;
 @property (nonatomic, readonly) BOOL attached;
 @property (nonatomic, readonly) BOOL usingPrivateScene;
+@property (nonatomic, readonly, copy) NSString *diagInfo;
 - (BOOL)attachOverlayToBundleID:(NSString *)bundleID;
 - (void)detach;
 /// 传入要绘制的视图（通常是 ESP 绘制层）
