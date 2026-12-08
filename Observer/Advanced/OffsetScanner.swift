@@ -43,6 +43,11 @@ final class OffsetScanner {
 
     /// 单次扫描最多读多少字节，防止扫到几个 G 卡死
     var maxScanBytes: Int = 2048 * 1024 * 1024
+    // 诊断计数器
+    private(set) var dbgReadFail = 0
+    private(set) var dbgChunks = 0
+    private(set) var dbgBytes = 0
+    private(set) var dbgRegionsScanned = 0
     private var scanned: Int = 0
 
     init(proc: RemoteProcess) {
@@ -214,7 +219,13 @@ final class OffsetScanner {
             while offset < region.size {
                 if cancelled { break }
                 let chunkSize = min(1 << 20, Int(region.size - offset))
-                guard let chunk = proc.read(region.start + offset, size: chunkSize) else { break }
+                guard let chunk = proc.read(region.start + offset, size: chunkSize) else {
+                    dbgReadFail += 1
+                    if offset == 0 { dbgRegionsScanned += 1 }
+                    break
+                }
+                dbgChunks += 1
+                dbgBytes += chunkSize
                 let bytes = [UInt8](chunk)
 
                 var i = 0
@@ -354,7 +365,7 @@ final class OffsetScanner {
         let wr = all.filter { ($0.protection & Int32(VM_PROT_WRITE)) != 0 && $0.size > 0x1000 }
         let totalMB = all.reduce(UInt64(0)) { $0 + $1.size } / 1_048_576
         let wrMB = wr.reduce(UInt64(0)) { $0 + $1.size } / 1_048_576
-        return "regions=\(all.count) writable=\(wr.count) total=\(totalMB)MB wr=\(wrMB)MB"
+        return "regions=\(all.count) wr=\(wr.count) wrMB=\(wrMB) chunks=\(dbgChunks) bytes=\(dbgBytes/1048576)MB readFail=\(dbgReadFail)"
     }
 
     private func writableRegions() -> [Region] {
@@ -372,7 +383,13 @@ final class OffsetScanner {
             var offset: UInt64 = 0
             while offset < region.size {
                 let chunkSize = min(1 << 20, Int(region.size - offset))
-                guard let chunk = proc.read(region.start + offset, size: chunkSize) else { break }
+                guard let chunk = proc.read(region.start + offset, size: chunkSize) else {
+                    dbgReadFail += 1
+                    if offset == 0 { dbgRegionsScanned += 1 }
+                    break
+                }
+                dbgChunks += 1
+                dbgBytes += chunkSize
                 let bytes = [UInt8](chunk)
 
                 var i = 0
@@ -408,7 +425,13 @@ final class OffsetScanner {
             var offset: UInt64 = 0
             while offset < region.size {
                 let chunkSize = min(1 << 20, Int(region.size - offset))
-                guard let chunk = proc.read(region.start + offset, size: chunkSize) else { break }
+                guard let chunk = proc.read(region.start + offset, size: chunkSize) else {
+                    dbgReadFail += 1
+                    if offset == 0 { dbgRegionsScanned += 1 }
+                    break
+                }
+                dbgChunks += 1
+                dbgBytes += chunkSize
                 let bytes = [UInt8](chunk)
                 if bytes.count < n { break }
 
