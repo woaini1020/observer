@@ -17,6 +17,10 @@ int obs_kernel_write(uint64_t kaddr, const void *src, uint64_t size);
 int obs_kernel_ready(void);
 uint64_t obs_kernel_base(void);
 uint64_t obs_kernel_slide(void);
+uint64_t obs_proc_task(pid_t pid);
+uint64_t obs_proc_pmap(pid_t pid);
+uint64_t obs_proc_base_probe(pid_t pid);
+int obs_proc_read(pid_t pid, uint64_t va, void *dst, uint64_t size);
 
 /// 读取自身 entitlement（SecTask 私有接口，dlsym 调用）
 + (BOOL)hasEntitlement:(NSString *)key;
