@@ -5,7 +5,7 @@
 #ifndef dynamic_info_h
 #define dynamic_info_h
 
-#include "fun/kpf/patchfinder.h"
+#include "kpf/patchfinder.h"
 
 struct dynamic_info {
     const char* kern_version;
