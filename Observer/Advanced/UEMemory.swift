@@ -1,5 +1,20 @@
 import Foundation
 import Darwin
+import Darwin.Mach
+
+// iOS SDK 没有导出这两个 Mach 符号，用 silgen 直接绑定
+@_silgen_name("mach_vm_read_overwrite")
+private func obr_vm_read_overwrite(_ targetTask: mach_port_t,
+                                   _ address: mach_vm_address_t,
+                                   _ size: mach_vm_size_t,
+                                   _ data: mach_vm_address_t,
+                                   _ outsize: UnsafeMutablePointer<mach_vm_size_t>) -> kern_return_t
+
+@_silgen_name("mach_vm_write")
+private func obr_vm_write(_ targetTask: mach_port_t,
+                          _ address: mach_vm_address_t,
+                          _ data: vm_offset_t,
+                          _ dataCnt: mach_msg_type_number_t) -> kern_return_t
 
 /// 目标进程访问：attach / 读写 / 模块基址
 final class RemoteProcess {
@@ -37,7 +52,7 @@ final class RemoteProcess {
         let kr: kern_return_t = buf.withUnsafeMutableBufferPointer { bp -> kern_return_t in
             guard let base = bp.baseAddress else { return KERN_FAILURE }
             let dst = mach_vm_address_t(UInt(bitPattern: base))
-            return mach_vm_read_overwrite(task, mach_vm_address_t(address),
+            return obr_vm_read_overwrite(task, mach_vm_address_t(address),
                                           mach_vm_size_t(size), dst, &got)
         }
         guard kr == KERN_SUCCESS, Int(got) == size else { return nil }
@@ -72,7 +87,7 @@ final class RemoteProcess {
 
         let kr: kern_return_t = buf.withUnsafeMutableBufferPointer { bp -> kern_return_t in
             guard let base = bp.baseAddress else { return KERN_FAILURE }
-            return mach_vm_write(task, mach_vm_address_t(address),
+            return obr_vm_write(task, mach_vm_address_t(address),
                                  vm_offset_t(UInt(bitPattern: base)),
                                  mach_msg_type_number_t(bp.count))
         }
@@ -126,3 +141,4 @@ final class RemoteProcess {
         images().first { $0.path.contains(name) }?.base
     }
 }
+
