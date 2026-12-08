@@ -4,7 +4,7 @@ import Foundation
 enum KernelBridge {
 
     static func initialize() -> String {
-        guard let p = obs_kernel_init() else { return "初始化返回空" }
+        let p = obs_kernel_init()
         return String(cString: p)
     }
 
