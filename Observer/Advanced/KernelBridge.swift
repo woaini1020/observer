@@ -42,6 +42,12 @@ enum KernelBridge {
 
     static func procBaseProbe(pid: Int32) -> UInt64 { obs_proc_base_probe(pid) }
 
+    /// proc→task→map→pmap 链路
+    static func procChain(pid: Int32) -> String {
+        guard let p = obs_proc_chain(pid) else { return "nil" }
+        return String(cString: p)
+    }
+
     /// 自测：用内核页表遍历读自己进程里一个已知变量，不需要开游戏
     static func selfTest() -> String {
         guard obs_offsets_ready() == 1 else { return "offsets 未就绪，无法自测" }
