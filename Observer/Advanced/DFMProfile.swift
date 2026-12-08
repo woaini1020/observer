@@ -179,29 +179,36 @@ enum Projection {
 // MARK: - Data 取值
 
 extension Data {
+    private func byte(_ i: Int) -> UInt64 { UInt64(self[startIndex + i]) }
+
     func uint64(at o: Int) -> UInt64 {
-        guard o + 8 <= count else { return 0 }
-        return withUnsafeBytes { $0.loadUnaligned(fromByteOffset: o, as: UInt64.self) }
+        guard o >= 0, o + 8 <= count else { return 0 }
+        var v: UInt64 = 0
+        for i in 0..<8 { v |= byte(o + i) << (8 * UInt64(i)) }
+        return v
     }
+
     func uint32(at o: Int) -> UInt32 {
-        guard o + 4 <= count else { return 0 }
-        return withUnsafeBytes { $0.loadUnaligned(fromByteOffset: o, as: UInt32.self) }
+        guard o >= 0, o + 4 <= count else { return 0 }
+        var v: UInt32 = 0
+        for i in 0..<4 { v |= UInt32(byte(o + i)) << (8 * UInt32(i)) }
+        return v
     }
+
     func uint16(at o: Int) -> UInt16 {
-        guard o + 2 <= count else { return 0 }
-        return withUnsafeBytes { $0.loadUnaligned(fromByteOffset: o, as: UInt16.self) }
+        guard o >= 0, o + 2 <= count else { return 0 }
+        return UInt16(byte(o)) | (UInt16(byte(o + 1)) << 8)
     }
+
     func int32(at o: Int) -> Int32 {
-        guard o + 4 <= count else { return 0 }
-        return withUnsafeBytes { $0.loadUnaligned(fromByteOffset: o, as: Int32.self) }
+        return Int32(bitPattern: uint32(at: o))
     }
+
     func float(at o: Int) -> Float {
-        guard o + 4 <= count else { return 0 }
-        return withUnsafeBytes { $0.loadUnaligned(fromByteOffset: o, as: Float.self) }
+        return Float(bitPattern: uint32(at: o))
     }
+
     func double(at o: Int) -> Double {
-        guard o + 8 <= count else { return 0 }
-        return withUnsafeBytes { $0.loadUnaligned(fromByteOffset: o, as: Double.self) }
+        return Double(bitPattern: uint64(at: o))
     }
 }
-
