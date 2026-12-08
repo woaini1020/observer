@@ -15,7 +15,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (class, nonatomic, readonly) OBROverlay *shared;
 @property (nonatomic, readonly) BOOL attached;
 @property (nonatomic, readonly) BOOL usingPrivateScene;
-- (BOOL)attachToBundleID:(NSString *)bundleID;
+- (BOOL)attachOverlayToBundleID:(NSString *)bundleID;
 - (void)detach;
 /// 传入要绘制的视图（通常是 ESP 绘制层）
 - (void)setOverlayView:(nullable UIView *)view;
@@ -29,4 +29,5 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 NS_ASSUME_NONNULL_END
+
 
