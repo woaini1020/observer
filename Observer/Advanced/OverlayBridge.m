@@ -203,9 +203,21 @@ extern int proc_pidpath(int pid, void *buffer, unsigned int buffersize);
             @try {
                 [def setValue:ident forKey:@"identity"];
                 [def setValue:spec forKey:@"specification"];
-                SEL createSel = NSSelectorFromString(@"createSceneWithDefinition:");
+                // 原包实测用法：createSceneWithDefinition:initialParameters:
+                SEL createSel = NSSelectorFromString(@"createSceneWithDefinition:initialParameters:");
                 if ([mgr respondsToSelector:createSel]) {
-                    self.fbScene = ((id (*)(id, SEL, id))objc_msgSend)(mgr, createSel, def);
+                    id params = nil;
+                    Class paramCls = NSClassFromString(@"FBSMutableSceneParameters");
+                    if (paramCls) {
+                        params = ((id (*)(id, SEL))objc_msgSend)((id)paramCls, NSSelectorFromString(@"new"));
+                    }
+                    self.fbScene = ((id (*)(id, SEL, id, id))objc_msgSend)(mgr, createSel, def, params);
+                } else {
+                    // 兜底：老版本 SDK 的单参数版
+                    SEL oldSel = NSSelectorFromString(@"createSceneWithDefinition:");
+                    if ([mgr respondsToSelector:oldSel]) {
+                        self.fbScene = ((id (*)(id, SEL, id))objc_msgSend)(mgr, oldSel, def);
+                    }
                 }
             } @catch (NSException *e) {
                 NSLog(@"[OBR] scene 构造失败: %@", e.reason);
