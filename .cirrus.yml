@@ -1,0 +1,30 @@
+# Cirrus CI —— 用 GitHub 账号直接登录，公开仓库 macOS 免费
+# 用法：https://cirrus-ci.com 用 GitHub 登录 → 授权仓库 → 自动读取本文件
+
+task:
+  name: Observer tipa
+  macos_instance:
+    image: ghcr.io/cirruslabs/macos-sonoma-xcode:latest
+  timeout_in: 60m
+  toolchain_script: |
+    xcodebuild -version
+    xcrun --sdk iphoneos --show-sdk-path
+  build_script: |
+    set -e
+    chmod +x build.sh
+    ./build.sh
+  verify_script: |
+    set -e
+    f=$(find . -name '*.tipa' | head -1)
+    python3 - "$f" <<'PY'
+    import sys, zipfile, os
+    p = sys.argv[1]
+    z = zipfile.ZipFile(p)
+    names = [i.filename for i in z.infolist()]
+    assert all(n.startswith("Payload/") for n in names), names[:5]
+    assert z.testzip() is None
+    print(p, os.path.getsize(p), "bytes", len(names), "entries")
+    PY
+  tipa_artifacts:
+    path: "**/*.tipa"
+    format: zip
