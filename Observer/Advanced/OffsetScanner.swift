@@ -218,6 +218,8 @@ final class OffsetScanner {
 
         for region in writableRegions() {
             if cancelled { break }
+            // 超过 512MB 的稀疏保留区会瞬间吃掉扫描配额，跳过
+            if region.size > (512 << 20) { continue }
             var offset: UInt64 = 0
             while offset < region.size {
                 if cancelled { break }
@@ -425,6 +427,8 @@ final class OffsetScanner {
 
         for region in writableRegions() {
             if cancelled { break }
+            // 超过 512MB 的稀疏保留区会瞬间吃掉扫描配额，跳过
+            if region.size > (512 << 20) { continue }
             var offset: UInt64 = 0
             while offset < region.size {
                 let chunkSize = min(1 << 20, Int(region.size - offset))
