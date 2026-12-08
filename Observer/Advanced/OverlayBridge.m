@@ -62,6 +62,21 @@ extern int proc_pidpath(int pid, void *buffer, unsigned int buffersize);
     return -1;
 }
 
++ (NSArray<NSDictionary<NSString *, id> *> *)appsMatching:(NSString *)keyword {
+    NSArray *all = [self runningApps];
+    if (keyword.length == 0) return all;
+    NSMutableArray *out = [NSMutableArray array];
+    for (NSDictionary *d in all) {
+        NSString *bid = d[@"bundleID"];
+        NSString *path = d[@"path"];
+        if ([bid rangeOfString:keyword options:NSCaseInsensitiveSearch].location != NSNotFound ||
+            [path rangeOfString:keyword options:NSCaseInsensitiveSearch].location != NSNotFound) {
+            [out addObject:d];
+        }
+    }
+    return out;
+}
+
 + (BOOL)isAlive:(pid_t)pid {
     return kill(pid, 0) == 0;
 }
@@ -240,6 +255,7 @@ static IOHIDEventRef (*s_digitizer_finger)(double, int, int, int, int, double);
 }
 
 @end
+
 
 
 
