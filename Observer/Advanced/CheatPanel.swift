@@ -73,6 +73,8 @@ final class CheatPanel: UIViewController {
     private let clearLogButton = UIButton(type: .system)
     private let pickProcessButton = UIButton(type: .system)
     private let kernelButton = UIButton(type: .system)
+    private let bgScanButton = UIButton(type: .system)
+    private var bgTaskID: UIBackgroundTaskIdentifier = .invalid
 
     init(overlay: ESPOverlayView) {
         self.overlay = overlay
@@ -378,9 +380,20 @@ final class CheatPanel: UIViewController {
         scanButton.setTitleColor(UIColor(red: 0.02, green: 0.08, blue: 0.06, alpha: 1), for: .normal)
         scanButton.backgroundColor = Theme.mint
         scanButton.layer.cornerRadius = 14
-        scanButton.frame = CGRect(x: 14, y: 112, width: w - 28, height: 42)
+        let halfW = (w - 36) / 2
+        scanButton.frame = CGRect(x: 14, y: 112, width: halfW, height: 42)
         scanButton.addTarget(self, action: #selector(startScan), for: .touchUpInside)
         card.addSubview(scanButton)
+
+        bgScanButton.setTitle("后台扫描", for: .normal)
+        bgScanButton.titleLabel?.font = Theme.font(13, .semibold)
+        bgScanButton.setTitleColor(Theme.mint, for: .normal)
+        bgScanButton.layer.borderWidth = 1
+        bgScanButton.layer.borderColor = Theme.mint.withAlphaComponent(0.5).cgColor
+        bgScanButton.layer.cornerRadius = 14
+        bgScanButton.frame = CGRect(x: 14 + halfW + 8, y: 112, width: halfW, height: 42)
+        bgScanButton.addTarget(self, action: #selector(startBackgroundScan), for: .touchUpInside)
+        card.addSubview(bgScanButton)
 
         for i in 0..<3 {
             let l = UILabel(frame: CGRect(x: 14, y: 168 + CGFloat(i) * 34, width: w - 28, height: 22))
@@ -401,6 +414,28 @@ final class CheatPanel: UIViewController {
         saveButton.isEnabled = false
         saveButton.addTarget(self, action: #selector(saveOffsets), for: .touchUpInside)
         card.addSubview(saveButton)
+    }
+
+    @objc private func startBackgroundScan() {
+        bgTaskID = UIApplication.shared.beginBackgroundTask(withName: "obs-bg-scan") { [weak self] in
+            self?.endBackgroundTask()
+        }
+        scanStatus.text = "已排队：请切到游戏，6 秒后自动扫描（约 30 秒窗口）"
+        Diag.shared.log("后台扫描已排队", tag: "⏱")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
+            self?.startScan()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 45) { [weak self] in
+            self?.endBackgroundTask()
+        }
+    }
+
+    private func endBackgroundTask() {
+        if bgTaskID != .invalid {
+            UIApplication.shared.endBackgroundTask(bgTaskID)
+            bgTaskID = .invalid
+            Diag.shared.log("后台任务已结束", tag: "⏱")
+        }
     }
 
     @objc private func startScan() {
