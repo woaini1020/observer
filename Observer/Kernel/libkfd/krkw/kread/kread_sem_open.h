@@ -5,8 +5,8 @@
 #ifndef kread_sem_open_h
 #define kread_sem_open_h
 
-#include "../../../fun/kpf/libdimentio.h"
-#include "../../../fun/kpf/patchfinder.h"
+#include "fun/kpf/libdimentio.h"
+#include "fun/kpf/patchfinder.h"
 
 const char* kread_sem_open_name = "kfd-posix-semaphore";
 
