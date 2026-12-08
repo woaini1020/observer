@@ -208,7 +208,7 @@ final class CheatPanel: UIViewController {
             self?.runtime.boneEnabled = on
             self?.runtime.esp?.boneEnabled = on
         }
-        slDrawDist.onChange = { [weak self] v in
+        slDrawDist.onChange = { [weak self] (v: CGFloat) in
             self?.runtime.maxDistance = Double(v)
             self?.runtime.esp?.maxDistance = Double(v)
         }
@@ -249,15 +249,15 @@ final class CheatPanel: UIViewController {
             self?.runtime.aimOnFire = on
             self?.runtime.aim?.aimOnFire = on
         }
-        slFov.onChange = { [weak self] v in
+        slFov.onChange = { [weak self] (v: CGFloat) in
             self?.runtime.fovDegrees = Double(v)
             self?.runtime.aim?.fovDegrees = Double(v)
         }
-        slSmooth.onChange = { [weak self] v in
+        slSmooth.onChange = { [weak self] (v: CGFloat) in
             self?.runtime.smooth = Double(v)
             self?.runtime.aim?.smooth = Double(v)
         }
-        slPredict.onChange = { [weak self] v in
+        slPredict.onChange = { [weak self] (v: CGFloat) in
             self?.runtime.prediction = Double(v)
             self?.runtime.aim?.prediction = Double(v)
         }
@@ -304,7 +304,7 @@ final class CheatPanel: UIViewController {
             self?.runtime.itemsEnabled = on
             self?.runtime.esp?.itemESP.enabled = on
         }
-        slItemDist.onChange = { [weak self] v in
+        slItemDist.onChange = { [weak self] (v: CGFloat) in
             self?.runtime.esp?.itemESP.maxDistance = Double(v)
         }
     }
@@ -333,11 +333,11 @@ final class CheatPanel: UIViewController {
             self?.runtime.tweakEnabled = on
             self?.runtime.tweaks?.enabled = on
         }
-        slAdsScale.onChange = { [weak self] v in
+        slAdsScale.onChange = { [weak self] (v: CGFloat) in
             self?.runtime.adsScale = Double(v)
             self?.runtime.tweaks?.adsScale = Double(v)
         }
-        slFireScale.onChange = { [weak self] v in
+        slFireScale.onChange = { [weak self] (v: CGFloat) in
             self?.runtime.fireScale = Double(v)
             self?.runtime.tweaks?.fireScale = Double(v)
         }
@@ -568,7 +568,7 @@ final class CheatPanel: UIViewController {
         statusPid.text = "pid \(runtime.pid)"
         runButton.setTitle("停止", for: .normal)
         if runtime.running {
-            _ = OBROverlay.shared.attachOverlayToBundleID(runtime.targetBundleID)
+            _ = OBROverlay.shared.attach(toBundleID: runtime.targetBundleID)
             OBROverlay.shared.setOverlayView(overlay)
         }
     }
@@ -592,6 +592,7 @@ final class CheatPanel: UIViewController {
         }
     }
 }
+
 
 
 
