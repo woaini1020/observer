@@ -637,7 +637,9 @@ final class CheatPanel: UIViewController {
     // MARK: - 绑定
 
     private func bindRuntime() {
+        let previousTick = runtime.onTick
         runtime.onTick = { [weak self] snap, locked in
+            previousTick?(snap, locked)
             guard let self = self else { return }
             self.overlay.snapshot = snap
             self.overlay.lockedAddress = locked
@@ -649,6 +651,7 @@ final class CheatPanel: UIViewController {
         }
     }
 }
+
 
 
 
