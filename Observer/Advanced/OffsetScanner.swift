@@ -1,7 +1,7 @@
 import Foundation
 import Darwin.Mach
 
-// iOS SDK 未导出 mach_vm_region，用 silgen 绑定
+// iOS SDK 鏈鍑?mach_vm_region锛岀敤 silgen 缁戝畾
 @_silgen_name("mach_vm_region")
 private func obr_vm_region(_ targetTask: mach_port_t,
                            _ address: UnsafeMutablePointer<mach_vm_address_t>,
@@ -11,22 +11,22 @@ private func obr_vm_region(_ targetTask: mach_port_t,
                            _ infoCnt: UnsafeMutablePointer<mach_msg_type_number_t>,
                            _ objectName: UnsafeMutablePointer<mach_port_t>) -> kern_return_t
 
-/// 偏移扫描器：在目标进程内存里扫特征码，自动定位 GNames / GObjects / GWorld
+/// 鍋忕Щ鎵弿鍣細鍦ㄧ洰鏍囪繘绋嬪唴瀛橀噷鎵壒寰佺爜锛岃嚜鍔ㄥ畾浣?GNames / GObjects / GWorld
 ///
-/// 思路（不依赖任何版本号）：
-///   1. GNames：FNamePool 第 0 个 entry 永远是 "None" → 匹配 `00 01 'None' 00`
-///      → 再在内存里找"指向它的那个指针"，那个指针所在的全局就是 GNames
-///   2. GObjects：找满足「Num/Max 合理 + 表项指向的 UObject 类名可解析」的全局
-///   3. GWorld：用 GObjects 列出全部 UObject，挑类名 == "World" 的实例，
-///      再找持有它的全局指针
+/// 鎬濊矾锛堜笉渚濊禆浠讳綍鐗堟湰鍙凤級锛?
+///   1. GNames锛欶NamePool 绗?0 涓?entry 姘歌繙鏄?"None" 鈫?鍖归厤 `00 01 'None' 00`
+///      鈫?鍐嶅湪鍐呭瓨閲屾壘"鎸囧悜瀹冪殑閭ｄ釜鎸囬拡"锛岄偅涓寚閽堟墍鍦ㄧ殑鍏ㄥ眬灏辨槸 GNames
+///   2. GObjects锛氭壘婊¤冻銆孨um/Max 鍚堢悊 + 琛ㄩ」鎸囧悜鐨?UObject 绫诲悕鍙В鏋愩€嶇殑鍏ㄥ眬
+///   3. GWorld锛氱敤 GObjects 鍒楀嚭鍏ㄩ儴 UObject锛屾寫绫诲悕 == "World" 鐨勫疄渚嬶紝
+///      鍐嶆壘鎸佹湁瀹冪殑鍏ㄥ眬鎸囬拡
 final class OffsetScanner {
 
     enum Phase: String {
-        case idle = "待机"
-        case names = "定位 GNames"
-        case objects = "定位 GObjects"
-        case world = "定位 GWorld"
-        case done = "完成"
+        case idle = "寰呮満"
+        case names = "瀹氫綅 GNames"
+        case objects = "瀹氫綅 GObjects"
+        case world = "瀹氫綅 GWorld"
+        case done = "瀹屾垚"
     }
 
     struct Hit {
@@ -41,10 +41,9 @@ final class OffsetScanner {
     private(set) var phase: Phase = .idle
     var progress: ((Double, Phase) -> Void)?
 
-    /// 单次扫描最多读多少字节，防止扫到几个 G 卡死
+    /// 鍗曟鎵弿鏈€澶氳澶氬皯瀛楄妭锛岄槻姝㈡壂鍒板嚑涓?G 鍗℃
     var maxScanBytes: Int = 2048 * 1024 * 1024
-    // 诊断计数器
-    private(set) var dbgReadFail = 0
+    // 璇婃柇璁℃暟鍣?    private(set) var dbgReadFail = 0
     private(set) var dbgChunks = 0
     private(set) var dbgBytes = 0
     private(set) var dbgRegionsScanned = 0
@@ -56,7 +55,7 @@ final class OffsetScanner {
 
     func cancel() { cancelled = true }
 
-    // MARK: - 对外入口
+    // MARK: - 瀵瑰鍏ュ彛
 
     func scanAll() -> [Hit] {
         cancelled = false
@@ -74,7 +73,7 @@ final class OffsetScanner {
             return hits
         }
         hits.append(Hit(phase: .names, address: gnames.address, confidence: 90,
-                        note: "\"None\" entry @0x\(String(namesHint.entry, radix: 16)) · \(namesHint.kind)"))
+                        note: "\"None\" entry @0x\(String(namesHint.entry, radix: 16)) 路 \(namesHint.kind)"))
         DFM.gNames = gnames.address
 
         phase = .objects
@@ -96,10 +95,10 @@ final class OffsetScanner {
         return hits
     }
 
-    /// 进程外读取诊断：判断 task 端口是否真的可用
+    /// 杩涚▼澶栬鍙栬瘖鏂細鍒ゆ柇 task 绔彛鏄惁鐪熺殑鍙敤
     func diagnose(_ proc: RemoteProcess) -> [String] {
         var out: [String] = []
-        guard proc.attached else { return ["未 attach"] }
+        guard proc.attached else { return ["鏈?attach"] }
 
         var bi = task_basic_info_data_t()
         var bc = mach_msg_type_number_t(MemoryLayout<task_basic_info_data_t>.size / MemoryLayout<integer_t>.size)
@@ -136,7 +135,7 @@ final class OffsetScanner {
             if let d = proc.read(addr, size: 16) {
                 out.append("mach_vm_read OK \(d.count)B")
             } else {
-                out.append("mach_vm_read FAIL（端口在但读不出 → 内核拒绝）")
+                out.append("mach_vm_read FAIL锛堢鍙ｅ湪浣嗚涓嶅嚭 鈫?鍐呮牳鎷掔粷锛?)
             }
         } else {
             out.append("mach_vm_region FAIL kr=\(kr3)")
@@ -144,7 +143,7 @@ final class OffsetScanner {
         return out
     }
 
-    /// 快速探测：内存里有没有 UE 名字池特征（判断引擎类型）
+    /// 蹇€熸帰娴嬶細鍐呭瓨閲屾湁娌℃湁 UE 鍚嶅瓧姹犵壒寰侊紙鍒ゆ柇寮曟搸绫诲瀷锛?
     func probeSignals(limitBytes: Int = 48 << 20) -> String {
         let saved = maxScanBytes
         maxScanBytes = limitBytes
@@ -155,12 +154,16 @@ final class OffsetScanner {
         let wide = countMatches(pattern: OffsetScanner.pattern("4E 00 6F 00 6E 00 65 00"), cap: 50)
         scanned = 0
         let obj = countMatches(pattern: OffsetScanner.pattern("4F 62 6A 65 63 74"), cap: 50)
+        scanned = 0
+        let http = countMatches(pattern: OffsetScanner.pattern("68 74 74 70"), cap: 50)
+        scanned = 0
+        let tencent = countMatches(pattern: OffsetScanner.pattern("63 6F 6D 2E 74 65 6E 63 65 6E 74"), cap: 50)
 
         maxScanBytes = saved
-        return "None(ANSI)=\(ansi) None(UTF16)=\(wide) Object=\(obj)"
+        return "None=\(ansi) Wide=\(wide) Obj=\(obj) http=\(http) tencent=\(tencent)"
     }
 
-    /// 命中计数（命中数达到 cap 就停）
+    /// 鍛戒腑璁℃暟锛堝懡涓暟杈惧埌 cap 灏卞仠锛?
     private func countMatches(pattern: [UInt8?], cap: Int) -> Int {
         var total = 0
         scanMemory(pattern: pattern) { _ -> Bool in
@@ -177,7 +180,7 @@ final class OffsetScanner {
         let kind: String
     }
 
-    /// "None" 的两种编码：
+    /// "None" 鐨勪袱绉嶇紪鐮侊細
     ///   ANSI : header(0x0100 = len4<<6) + "None" + 0
     ///   UTF16: header(0x0101 = len4<<6|1) + N\0o\0n\0e\0
     private func findGNamesEntry() -> NamesHint? {
@@ -187,7 +190,7 @@ final class OffsetScanner {
         for (pat, kind) in [(ansi, "ANSI"), (wide, "UTF16")] {
             var found: UInt64 = 0
             scanMemory(pattern: pat) { addr -> Bool in
-                // 回读确认：header 低位是长度，字符串确实是 None
+                // 鍥炶纭锛歨eader 浣庝綅鏄暱搴︼紝瀛楃涓茬‘瀹炴槸 None
                 if let hdr = self.proc.read(addr, size: 2)?.uint16(at: 0) {
                     let len = Int(hdr >> 6)
                     if len == 4 { found = addr; return true }
@@ -239,7 +242,7 @@ final class OffsetScanner {
                                 if hit.confidence > bestScore {
                                     bestScore = hit.confidence
                                     best = hit
-                                    // 布局需要记录下来给 UEGame 用
+                                    // 甯冨眬闇€瑕佽褰曚笅鏉ョ粰 UEGame 鐢?
                                     DFM.gobjectsArrayOffset = UInt64(arrOff)
                                     DFM.gobjectsNumOffset = UInt64(numOff)
                                 }
@@ -260,7 +263,7 @@ final class OffsetScanner {
         return best
     }
 
-    /// 校验候选全局像不像 TUObjectArray
+    /// 鏍￠獙鍊欓€夊叏灞€鍍忎笉鍍?TUObjectArray
     private func validateObjects(global: UInt64, arrayOff: Int, numOff: Int) -> Hit? {
         guard let header = proc.read(global, size: 0x40) else { return nil }
         let num = Int(header.int32(at: numOff))
@@ -286,7 +289,7 @@ final class OffsetScanner {
         guard goodClasses >= 2 else { return nil }
         let conf = min(95, 55 + goodClasses * 10)
         return Hit(phase: .objects, address: global, confidence: conf,
-                   note: "num=\(num) · 类名样本 \(samples.joined(separator: "/"))")
+                   note: "num=\(num) 路 绫诲悕鏍锋湰 \(samples.joined(separator: "/"))")
     }
 
     // MARK: - GWorld
@@ -298,7 +301,7 @@ final class OffsetScanner {
         let objects = game.objectAddresses()
         guard !objects.isEmpty else { return nil }
 
-        // 找类名 == World 的 UObject
+        // 鎵剧被鍚?== World 鐨?UObject
         var worlds: [UInt64] = []
         for obj in objects.prefix(200_000) {
             if cancelled { break }
@@ -313,23 +316,23 @@ final class OffsetScanner {
 
         for world in worlds {
             if let storage = findPointerStorage(of: world, limit: 200) {
-                // 进一步确认：UWorld + PersistentLevel 有效、Actors 数组合理
+                // 杩涗竴姝ョ‘璁わ細UWorld + PersistentLevel 鏈夋晥銆丄ctors 鏁扮粍鍚堢悊
                 if let level = proc.read(world + DFM.worldPersistentLevel, size: 8)?.uint64(at: 0), level != 0,
                    let arr = proc.read(level + DFM.levelActors, size: 16) {
                     let (ptr, count) = UERead.tarray(arr, at: 0)
                     if ptr != 0, count > 0, count < 200_000 {
                         return Hit(phase: .world, address: storage.address, confidence: 92,
-                                   note: "UWorld @0x\(String(world, radix: 16)) · Actors=\(count)")
+                                   note: "UWorld @0x\(String(world, radix: 16)) 路 Actors=\(count)")
                     }
                 }
                 return Hit(phase: .world, address: storage.address, confidence: 70,
-                           note: "UWorld @0x\(String(world, radix: 16))（Actors 未验证）")
+                           note: "UWorld @0x\(String(world, radix: 16))锛圓ctors 鏈獙璇侊級")
             }
         }
         return nil
     }
 
-    // MARK: - 基础工具
+    // MARK: - 鍩虹宸ュ叿
 
     private struct Region {
         let start: UInt64
@@ -359,7 +362,7 @@ final class OffsetScanner {
         return out
     }
 
-    /// 区域枚举统计（诊断用）
+    /// 鍖哄煙鏋氫妇缁熻锛堣瘖鏂敤锛?
     func regionStats() -> String {
         let all = allRegions()
         let wr = all.filter { ($0.protection & Int32(VM_PROT_WRITE)) != 0 && $0.size > 0x1000 }
@@ -372,7 +375,7 @@ final class OffsetScanner {
         allRegions().filter { ($0.protection & Int32(VM_PROT_WRITE)) != 0 && $0.size > 0x1000 }
     }
 
-    /// 在所有可写内存里找「值等于 target 的 8 字节指针」，返回它所在的地址
+    /// 鍦ㄦ墍鏈夊彲鍐欏唴瀛橀噷鎵俱€屽€肩瓑浜?target 鐨?8 瀛楄妭鎸囬拡銆嶏紝杩斿洖瀹冩墍鍦ㄧ殑鍦板潃
     private func findPointerStorage(of target: UInt64, limit: Int) -> (address: UInt64, hits: Int)? {
         var hits = 0
         var found: UInt64 = 0
@@ -413,7 +416,7 @@ final class OffsetScanner {
         return found == 0 ? nil : (found, hits)
     }
 
-    /// 通配符特征码扫描（?? 表示任意字节）
+    /// 閫氶厤绗︾壒寰佺爜鎵弿锛?? 琛ㄧず浠绘剰瀛楄妭锛?
     private func scanMemory(pattern: [UInt8?], onFound: (UInt64) -> Bool) {
         let sig = pattern.map { $0 ?? 0 }
         let mask = pattern.map { $0 != nil }
@@ -435,7 +438,7 @@ final class OffsetScanner {
                 let bytes = [UInt8](chunk)
                 if bytes.count < n { break }
 
-                // 第一个 chunk 全 0 视作零页区（vm_allocate 出来的），整块跳过
+                // 绗竴涓?chunk 鍏?0 瑙嗕綔闆堕〉鍖猴紙vm_allocate 鍑烘潵鐨勶級锛屾暣鍧楄烦杩?
                 if offset == 0 && !bytes.isEmpty {
                     var allZero = true
                     let probeLen = min(4096, bytes.count)
@@ -461,7 +464,7 @@ final class OffsetScanner {
         }
     }
 
-    /// FName 解析（与 UEGame 同算法，供校验用）
+    /// FName 瑙ｆ瀽锛堜笌 UEGame 鍚岀畻娉曪紝渚涙牎楠岀敤锛?
     private func resolveName(index rawIndex: Int32) -> String? {
         let idx = Int(rawIndex >> 1)
         let block = idx / 0x4000
@@ -523,7 +526,7 @@ final class OffsetScanner {
         return v
     }
 
-    // MARK: - 持久化
+    // MARK: - 鎸佷箙鍖?
 
     private static let keyPrefix = "observer.offset."
 
