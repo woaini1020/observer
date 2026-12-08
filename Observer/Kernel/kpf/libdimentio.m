@@ -22,7 +22,7 @@
 #include <sys/stat.h>
 #include <sys/sysctl.h>
 #include <sys/utsname.h>
-#include "../krw.h"
+#include "fun/krw.h"
 
 #define LZSS_F (18)
 #define LZSS_N (4096)
