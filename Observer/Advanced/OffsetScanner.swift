@@ -91,6 +91,26 @@ final class OffsetScanner {
         return hits
     }
 
+    /// 快速探测：内存里有没有 UE 名字池特征（用于判断引擎类型）
+    func probeSignals(limitBytes: Int = 48 << 20) -> String {
+        var ansi = 0, wide = 0, ueClass = 0
+        let pAnsi = OffsetScanner.pattern("4E 6F 6E 65")                 // "None"
+        let pWide = OffsetScanner.pattern("4E 00 6F 00 6E 00 65 00")     // UTF16 "None"
+        let pObj  = OffsetScanner.pattern("4F 62 6A 65 63 74")           // "Object"
+        countMatches(pattern: pAnsi, limitBytes: limitBytes) { ansi += 1; return ansi >= 50 }
+        countMatches(pattern: pWide, limitBytes: limitBytes) { wide += 1; return wide >= 50 }
+        countMatches(pattern: pObj,  limitBytes: limitBytes) { ueClass += 1; return ueClass >= 50 }
+        return "None(ANSI)=\(ansi) None(UTF16)=\(wide) Object=\(ueClass)"
+    }
+
+    private func countMatches(pattern: [UInt8?], limitBytes: Int, onFound: (UInt64) -> Bool) {
+        var total = 0
+        scanMemory(pattern: pattern) { _ in
+            total += 4
+            return onFound(total)
+        }
+    }
+
     // MARK: - GNames
 
     private struct NamesHint {
@@ -444,5 +464,6 @@ final class OffsetScanner {
         if m != 0 { DFM.gobjectsMaxOffset = m }
     }
 }
+
 
 
