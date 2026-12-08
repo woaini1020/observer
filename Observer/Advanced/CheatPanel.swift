@@ -424,19 +424,21 @@ final class CheatPanel: UIViewController {
         bgTaskID = UIApplication.shared.beginBackgroundTask(withName: "obs-bg-scan") { [weak self] in
             self?.endBackgroundTask()
         }
-        scanStatus.text = "立即开始：现在切到游戏，持续重试 25 秒"
+        scanStatus.text = "立即开始：现在切到游戏，持续重试 18 秒"
         Diag.shared.log("后台持续扫描开始", tag: "⏱")
 
         let s = OffsetScanner(proc: proc)
         scanner = s
         scanButton.isEnabled = false
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let deadline = Date().addingTimeInterval(25)
+            let deadline = Date().addingTimeInterval(18)
             var attempt = 0
             var hits: [OffsetScanner.Hit] = []
             while Date() < deadline {
+                // 剩余后台时间不足 4 秒就收手，避免 watchdog 杀进程
+                if UIApplication.shared.backgroundTimeRemaining < 4.0 { break }
                 attempt += 1
-                let probe = s.probeSignals(limitBytes: 96 << 20)
+                let probe = s.probeSignals(limitBytes: 16 << 20)
                 let got = !(probe.contains("http=0") && probe.contains("tencent=0"))
                 Diag.shared.log("后台第 \(attempt) 轮: \(probe)", tag: "⏱")
                 DispatchQueue.main.async {
@@ -446,7 +448,7 @@ final class CheatPanel: UIViewController {
                     hits = s.scanAll()
                     break
                 }
-                Thread.sleep(forTimeInterval: 1.2)
+                Thread.sleep(forTimeInterval: 0.6)
             }
             DispatchQueue.main.async {
                 guard let self = self else { return }
@@ -464,7 +466,7 @@ final class CheatPanel: UIViewController {
                 }
             }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 40) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
             self?.endBackgroundTask()
         }
     }
