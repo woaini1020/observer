@@ -11,6 +11,7 @@ extern int proc_pidpath(int pid, void *buffer, unsigned int buffersize);
 #endif
 #import <dlfcn.h>
 #import <mach/mach.h>
+#import <sys/sysctl.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 #import <CoreFoundation/CoreFoundation.h>
@@ -21,10 +22,35 @@ extern int proc_pidpath(int pid, void *buffer, unsigned int buffersize);
 
 @implementation OBRProcess
 
+/// 沙盒下唯一稳的枚举方式：sysctl KERN_PROC_ALL → 进程名 + pid
++ (NSArray<NSDictionary<NSString *, id> *> *)processSnapshot {
+    NSMutableArray *out = [NSMutableArray array];
+    int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_ALL, 0};
+    size_t size = 0;
+    if (sysctl(mib, 4, NULL, &size, NULL, 0) != 0 || size == 0) return out;
+    void *buf = malloc(size);
+    if (!buf) return out;
+    if (sysctl(mib, 4, buf, &size, NULL, 0) == 0) {
+        struct kinfo_proc *procs = (struct kinfo_proc *)buf;
+        int n = (int)(size / sizeof(struct kinfo_proc));
+        for (int i = 0; i < n; i++) {
+            pid_t p = procs[i].kp_proc.p_pid;
+            if (p <= 0) continue;
+            char cname[MAXCOMLEN + 1] = {0};
+            strlcpy(cname, procs[i].kp_proc.p_comm, sizeof(cname));
+            NSString *name = [NSString stringWithUTF8String:cname] ?: @"";
+            if (name.length == 0) continue;
+            [out addObject:@{@"pid": @(p), @"name": name, @"bundleID": name, @"path": name}];
+        }
+    }
+    free(buf);
+    return out;
+}
+
 + (NSArray<NSDictionary<NSString *, id> *> *)runningApps {
     NSMutableArray *out = [NSMutableArray array];
     int count = proc_listpids(PROC_ALL_PIDS, 0, NULL, 0);
-    if (count <= 0) return out;
+    if (count <= 0) return [self processSnapshot];
 
     pid_t *pids = calloc((size_t)count, sizeof(pid_t));
     if (!pids) return out;
@@ -50,6 +76,7 @@ extern int proc_pidpath(int pid, void *buffer, unsigned int buffersize);
         [out addObject:@{ @"bundleID": bid, @"pid": @(p), @"path": exe }];
     }
     free(pids);
+    if (out.count == 0) return [self processSnapshot];
     return out;
 }
 
@@ -67,10 +94,12 @@ extern int proc_pidpath(int pid, void *buffer, unsigned int buffersize);
     if (keyword.length == 0) return all;
     NSMutableArray *out = [NSMutableArray array];
     for (NSDictionary *d in all) {
-        NSString *bid = d[@"bundleID"];
-        NSString *path = d[@"path"];
+        NSString *bid = d[@"bundleID"] ?: @"";
+        NSString *path = d[@"path"] ?: @"";
+        NSString *name = d[@"name"] ?: @"";
         if ([bid rangeOfString:keyword options:NSCaseInsensitiveSearch].location != NSNotFound ||
-            [path rangeOfString:keyword options:NSCaseInsensitiveSearch].location != NSNotFound) {
+            [path rangeOfString:keyword options:NSCaseInsensitiveSearch].location != NSNotFound ||
+            [name rangeOfString:keyword options:NSCaseInsensitiveSearch].location != NSNotFound) {
             [out addObject:d];
         }
     }
@@ -255,6 +284,7 @@ static IOHIDEventRef (*s_digitizer_finger)(double, int, int, int, int, double);
 }
 
 @end
+
 
 
 
