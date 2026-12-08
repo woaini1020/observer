@@ -71,8 +71,26 @@ struct CheckResult {
 enum Diagnostics {
 
     /// 逐级自检：attach → GNames → GObjects → GWorld → Controller/POV → 实体 → 投影
+    static func sysctlString(_ name: String) -> String {
+        var size = 0
+        sysctlbyname(name, nil, &size, nil, 0)
+        guard size > 0 else { return "?" }
+        var buf = [CChar](repeating: 0, count: size)
+        sysctlbyname(name, &buf, &size, nil, 0)
+        return String(cString: buf)
+    }
+
     static func run(proc: RemoteProcess) -> [CheckResult] {
         var out: [CheckResult] = []
+
+        // 设备与系统信息（决定能否走内核读写路线）
+        let model = sysctlString("hw.machine")
+        let osver = UIDevice.current.systemVersion
+        let build = sysctlString("kern.osversion")
+        out.append(CheckResult(name: "设备", ok: true,
+                               detail: "\(model) · iOS \(osver) (\(build))"))
+        out.append(CheckResult(name: "内核", ok: true,
+                               detail: sysctlString("kern.version").prefix(120).description))
 
         // 进程外读取诊断（决定 out-of-process 方案是否可行）
         for line in OffsetScanner().diagnose(proc) {
@@ -289,6 +307,7 @@ enum Diagnostics {
         }
     }
 }
+
 
 
 
