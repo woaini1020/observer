@@ -1,4 +1,4 @@
-﻿import Foundation
+import Foundation
 import UIKit
 
 /// 轻量日志：屏幕可见 + 落盘（Documents/observer.log，可从「文件」App 取）
@@ -93,7 +93,7 @@ enum Diagnostics {
                                detail: sysctlString("kern.version").prefix(120).description))
 
         // 进程外读取诊断（决定 out-of-process 方案是否可行）
-        for line in OffsetScanner().diagnose(proc) {
+        for line in OffsetScanner(proc: proc).diagnose(proc) {
             out.append(CheckResult(name: "探针", ok: !line.contains("FAIL"), detail: line))
         }
 
