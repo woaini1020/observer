@@ -113,7 +113,10 @@ enum Diagnostics {
             for i in imgs.prefix(8) {
                 mods.append((i.path as NSString).lastPathComponent)
             }
-            out.append(CheckResult(name: "目标模块", ok: imgs.count > 0,
+            out.append(CheckResult(name: "读写验证", ok: proc.machHeaderProbe().contains("✅"),
+                               detail: proc.machHeaderProbe()))
+
+        out.append(CheckResult(name: "目标模块", ok: imgs.count > 0,
                                    detail: "\(imgs.count) 个 · \(mods.joined(separator: ", "))"))
         }
 
