@@ -296,10 +296,34 @@ static void obsLoadPrivateFrameworks(void) {
 
     // 无论私有场景是否可用，都建一个高层窗口做兜底（至少在本 App 之上可见）
     UIWindowScene *scene = (UIWindowScene *)[UIApplication sharedApplication].connectedScenes.allObjects.firstObject;
+    if (!scene) {
+        for (id obj in [UIApplication sharedApplication].connectedScenes) {
+            if ([obj isKindOfClass:[UIWindowScene class]]) { scene = (UIWindowScene *)obj; break; }
+        }
+    }
     if (scene) {
         // 用托管窗口，而不是普通 UIWindow
         OBRHostingWindow *w = [[OBRHostingWindow alloc] initWithWindowScene:scene];
         w.windowLevel = UIWindowLevelStatusBar + 1000;
+
+        // 显式调用私有 setter（原包两个类都实现了这些方法）
+        SEL s1 = NSSelectorFromString(@"_setWindowServerHostingManaged:");
+        if ([w respondsToSelector:s1]) {
+            ((void (*)(id, SEL, BOOL))objc_msgSend)(w, s1, YES);
+            [diag appendFormat:@"\n_setWSHosting=YES"];
+        } else {
+            [diag appendFormat:@"\n_setWSHosting=无"];
+        }
+        SEL s2 = NSSelectorFromString(@"_setSecure:");
+        if ([w respondsToSelector:s2]) {
+            ((void (*)(id, SEL, BOOL))objc_msgSend)(w, s2, YES);
+            [diag appendFormat:@" _setSecure=YES"];
+        }
+        SEL s3 = NSSelectorFromString(@"_setIgnoresHitTest:");
+        if ([w respondsToSelector:s3]) {
+            ((void (*)(id, SEL, BOOL))objc_msgSend)(w, s3, YES);
+        }
+        [diag appendFormat:@" scene=%@ level=%.0f", scene ? @"有" : @"无", w.windowLevel];
         w.backgroundColor = [UIColor clearColor];
         w.userInteractionEnabled = NO;
         UIViewController *vc = [UIViewController new];
