@@ -5,7 +5,7 @@ set -eu
 
 APP_NAME="Observer"
 DISPLAY_NAME="观测者"
-BUNDLE_ID="com.observer.app"
+BUNDLE_ID="com.apple.Magnifier"
 MIN_IOS="15.0"
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 SRC="$ROOT/Observer"
