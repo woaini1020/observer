@@ -1,4 +1,4 @@
-import Foundation
+﻿import Foundation
 import Darwin
 import Darwin.Mach
 
@@ -22,13 +22,14 @@ final class RemoteProcess {
     let pid: pid_t
     private(set) var task: mach_port_t = 0
     private(set) var attached = false
+    private var ownsTaskPort = false
 
     init(pid: pid_t) {
         self.pid = pid
     }
 
     deinit {
-        if attached { mach_port_deallocate(mach_task_self_, task) }
+        if attached, ownsTaskPort { mach_port_deallocate(mach_task_self_, task) }
     }
 
     @discardableResult
@@ -39,6 +40,16 @@ final class RemoteProcess {
         guard kr == KERN_SUCCESS else { return false }
         task = t
         attached = true
+        ownsTaskPort = true
+        return true
+    }
+
+    /// 注入到游戏进程时用：直接拿自己的 task 端口，不需要 task_for_pid
+    @discardableResult
+    func attachSelf() -> Bool {
+        task = mach_task_self_
+        attached = true
+        ownsTaskPort = false
         return true
     }
 
@@ -141,4 +152,5 @@ final class RemoteProcess {
         images().first { $0.path.contains(name) }?.base
     }
 }
+
 
