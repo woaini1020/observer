@@ -10,6 +10,13 @@ NS_ASSUME_NONNULL_BEGIN
 + (BOOL)isAlive:(pid_t)pid;
 /// 按关键字（bundleID / 可执行路径，忽略大小写）筛选，keyword 为空返回全部
 + (NSArray<NSDictionary<NSString *, id> *> *)appsMatching:(nullable NSString *)keyword;
+// MARK: - 内核读写（kfund / libkfd）
+const char *obs_kernel_init(void);
+int obs_kernel_read(uint64_t kaddr, void *dst, uint64_t size);
+int obs_kernel_write(uint64_t kaddr, const void *src, uint64_t size);
+int obs_kernel_ready(void);
+uint64_t obs_kernel_base(void);
+
 /// 读取自身 entitlement（SecTask 私有接口，dlsym 调用）
 + (BOOL)hasEntitlement:(NSString *)key;
 @end
@@ -33,6 +40,7 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 NS_ASSUME_NONNULL_END
+
 
 
 
