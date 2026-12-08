@@ -169,6 +169,31 @@ static void obsLoadPrivateFrameworks(void) {
 }
 
 
+
+// ============================================================
+// 跨应用悬浮窗：完全按原包 f4nhdk04cr18pv35zjbs9gql6uwmyx7 实现
+// 重写四个私有方法即可让窗口被 WindowServer 托管，
+// 从而盖在游戏之上，同时不参与截屏、不拦截触摸。
+// ============================================================
+@interface OBRHostingWindow : UIWindow
+@end
+
+@implementation OBRHostingWindow
+- (BOOL)_isWindowServerHostingManaged { return YES; }   // 关键：由 WindowServer 托管
+- (BOOL)_isSecure { return YES; }                       // 安全层：不进录屏/截图
+- (BOOL)_shouldCreateContextAsSecure { return YES; }
+- (BOOL)_ignoresHitTest { return YES; }                 // 触摸穿透
+@end
+
+// 触摸层：不接管任何手势
+@interface OBRPassthroughWindow : UIWindow
+@end
+
+@implementation OBRPassthroughWindow
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event { return nil; }
+- (BOOL)_isWindowServerHostingManaged { return YES; }
+@end
+
 @implementation OBROverlay
 
 /// 列出运行时实际存在的 FBScene* 类，用于确认类名
@@ -272,8 +297,9 @@ static void obsLoadPrivateFrameworks(void) {
     // 无论私有场景是否可用，都建一个高层窗口做兜底（至少在本 App 之上可见）
     UIWindowScene *scene = (UIWindowScene *)[UIApplication sharedApplication].connectedScenes.allObjects.firstObject;
     if (scene) {
-        UIWindow *w = [[UIWindow alloc] initWithWindowScene:scene];
-        w.windowLevel = UIWindowLevelStatusBar + 10;
+        // 用托管窗口，而不是普通 UIWindow
+        OBRHostingWindow *w = [[OBRHostingWindow alloc] initWithWindowScene:scene];
+        w.windowLevel = UIWindowLevelStatusBar + 1000;
         w.backgroundColor = [UIColor clearColor];
         w.userInteractionEnabled = NO;
         UIViewController *vc = [UIViewController new];
