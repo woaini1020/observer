@@ -40,7 +40,8 @@ enum KernelBridge {
     /// 自测：用内核页表遍历读自己进程里一个已知变量，不需要开游戏
     static func selfTest() -> String {
         guard obs_offsets_ready() == 1 else { return "offsets 未就绪，无法自测" }
-        var probeValue: UInt64 = 0x1122334455667788
+        let expected: UInt64 = 0x1122334455667788
+        var probeValue: UInt64 = expected
         return withUnsafeMutablePointer(to: &probeValue) { ptr -> String in
             let va = UInt64(UInt(bitPattern: ptr))
             var out: UInt64 = 0
@@ -49,8 +50,9 @@ enum KernelBridge {
                 return obs_proc_read(getpid(), va, base, 8)
             }
             let got = String(out, radix: 16)
-            let want = String(probeValue, radix: 16)
-            return "code=\(code) got=0x\(got) want=0x\(want) \(code == 0 && out == probeValue ? "✅" : "❌")"
+            let want = String(expected, radix: 16)
+            let ok = (code == 0 && out == expected)
+            return "code=\(code) got=0x\(got) want=0x\(want) \(ok ? "OK" : "FAIL")"
         }
     }
 
