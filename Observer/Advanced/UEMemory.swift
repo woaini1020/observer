@@ -40,7 +40,7 @@ final class RemoteProcess {
         let n = all.uint32(at: 4)
         let arrayPtr = all.uint64(at: 8)
         guard n > 0, n < 4096, let table = read(arrayPtr, size: 24) else { return "info=0x\(String(infoAddr, radix: 16)) n=\(n) array=0x\(String(arrayPtr, radix: 16)) 读表失败" }
-        let firstAddr = table.uint64(at: 8)
+        let firstAddr = table.uint64(at: 0)
         guard let head = read(firstAddr, size: 16) else { return "n=\(n) 首镜像=0x\(String(firstAddr, radix: 16)) 读头失败" }
         let magic = head.uint32(at: 0)
         return "n=\(n) 首镜像=0x\(String(firstAddr, radix: 16)) magic=0x\(String(magic, radix: 16)) \(magic == 0xFEEDFACF || magic == 0xCFFAEDFE ? "✅ 读出真实内存" : "❌ 读到的是空/错误数据")"
@@ -81,10 +81,8 @@ final class RemoteProcess {
 
     func read(_ address: UInt64, size: Int) -> Data? {
         guard address != 0, size > 0, size <= (64 << 20) else { return nil }
-        // 内核读写已就绪时优先走内核通道（task_for_pid 读不到的游戏也能读）
-        if KernelBridge.procReadReady, let kd = KernelBridge.readProcess(pid: pid, addr: address, size: size) {
-            return kd
-        }
+        // 内核页表读目前会返回全零，禁用；mach 读已验证可用
+        // if KernelBridge.procReadReady, let kd = ... { return kd }
         guard attached else { return nil }
         var buf = [UInt8](repeating: 0, count: size)
         var got: mach_vm_size_t = 0
@@ -168,8 +166,9 @@ final class RemoteProcess {
         guard let table = read(all.uint64(at: 8), size: n * 24) else { return [] }
 
         for i in 0..<n {
-            let pathPtr = table.uint64(at: i * 24)
-            let base = table.uint64(at: i * 24 + 8)
+            let loadAddr = table.uint64(at: i * 24 + 0)
+            let base = loadAddr
+            let pathPtr = table.uint64(at: i * 24 + 8)
             if let p = readCString(pathPtr, max: 512) {
                 result.append((p, base))
             }
