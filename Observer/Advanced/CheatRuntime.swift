@@ -1,8 +1,8 @@
-import Foundation
+﻿import Foundation
 import UIKit
 
 /// 外挂运行时：找进程 → attach → 循环 → 回传快照
-final class CheatRuntime {
+final class CheatRuntime: NSObject {
 
     static let shared = CheatRuntime()
 
@@ -142,3 +142,4 @@ final class CheatRuntime {
         }
     }
 }
+
