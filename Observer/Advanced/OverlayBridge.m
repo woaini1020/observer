@@ -151,6 +151,43 @@ extern int proc_pidpath(int pid, void *buffer, unsigned int buffersize);
 @property (nonatomic, copy) NSString *targetBundleID;
 @end
 
+static void obsLoadPrivateFrameworks(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        const char *paths[] = {
+            "/System/Library/PrivateFrameworks/FrontBoard.framework/FrontBoard",
+            "/System/Library/PrivateFrameworks/FrontBoardServices.framework/FrontBoardServices",
+            "/System/Library/PrivateFrameworks/BackBoardServices.framework/BackBoardServices",
+            "/System/Library/PrivateFrameworks/RunningBoardServices.framework/RunningBoardServices",
+            "/System/Library/Frameworks/IOSurface.framework/IOSurface",
+        };
+        for (int i = 0; i < (int)(sizeof(paths)/sizeof(paths[0])); i++) {
+            void *h = dlopen(paths[i], RTLD_NOW | RTLD_GLOBAL);
+            NSLog(@"[OBR] dlopen %s -> %s", paths[i], h ? "ok" : dlerror());
+        }
+    });
+}
+
+/// 列出运行时实际存在的 FBScene* 类，用于确认类名
++ (NSString *)sceneClassDump {
+    NSMutableString *out = [NSMutableString string];
+    int count = objc_getClassList(NULL, 0);
+    if (count <= 0) return @"objc_getClassList 失败";
+    Class *classes = (Class *)malloc(sizeof(Class) * count);
+    count = objc_getClassList(classes, count);
+    NSMutableSet *hits = [NSMutableSet set];
+    for (int i = 0; i < count; i++) {
+        const char *nm = class_getName(classes[i]);
+        if (!nm) continue;
+        if (strstr(nm, "FBScene") || strstr(nm, "SceneManager") || strstr(nm, "FBSMutable")) {
+            [hits addObject:[NSString stringWithUTF8String:nm]];
+        }
+    }
+    free(classes);
+    NSArray *sorted = [[hits allObjects] sortedArrayUsingSelector:@selector(compare:)];
+    for (NSString *n in sorted) [out appendFormat:@"%@ ", n];
+    return out.length ? out : @"(没有 FBScene* 类)";
+}
 @implementation OBROverlay
 
 + (OBROverlay *)shared {
@@ -162,6 +199,7 @@ extern int proc_pidpath(int pid, void *buffer, unsigned int buffersize);
 
 - (BOOL)attachOverlayToBundleID:(NSString *)bundleID {
     self.targetBundleID = bundleID;
+    obsLoadPrivateFrameworks();
     Class mgrClass = NSClassFromString(@"FBSceneManager");
     Class defClass = NSClassFromString(@"FBSMutableSceneDefinition");
     Class identClass = NSClassFromString(@"FBSSceneIdentity");
@@ -189,7 +227,7 @@ extern int proc_pidpath(int pid, void *buffer, unsigned int buffersize);
         [diag appendFormat:@"\n  createScene1=%@ createScene2=%@\n  候选:%@",
             oneArg ? @"YES" : @"NO", twoArg ? @"YES" : @"NO", sels.length ? sels : @"(无)"];
     }
-    self.diagInfo = diag;
+    [diag appendFormat:@"\n可用类: %@", [OBROverlay sceneClassDump]];`n    self.diagInfo = diag;
 
     if (mgrClass && defClass && identClass && specClass) {
         id mgr = ((id (*)(id, SEL))objc_msgSend)((id)mgrClass, NSSelectorFromString(@"sharedInstance"));
