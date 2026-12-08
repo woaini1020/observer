@@ -6,8 +6,11 @@ final class CheatRuntime: NSObject {
 
     static let shared = CheatRuntime()
 
-    /// DFM iOS bundle id（用 OBRProcess.runningApps 可打印实际值）
-    var targetBundleID = "com.tencent.tmgp.dfm"
+    /// 目标 bundle id：优先用户手动选的，其次自动匹配，最后用默认值
+    var targetBundleID: String {
+        get { UserDefaults.standard.string(forKey: "observer.targetBundle") ?? "com.tencent.tmgp.dfm" }
+        set { UserDefaults.standard.set(newValue, forKey: "observer.targetBundle") }
+    }
 
     private(set) var pid: pid_t = -1
     private(set) var proc: RemoteProcess?
@@ -49,8 +52,15 @@ final class CheatRuntime: NSObject {
     func start() -> String {
         if running { return "已在运行" }
 
-        let found = OBRProcess.pid(forBundleID: targetBundleID)
-        guard found > 0 else { return "未找到目标进程：\(targetBundleID)" }
+        var found = OBRProcess.pid(forBundleID: targetBundleID)
+        if found <= 0, let auto = autoDetectTarget() {
+            targetBundleID = auto
+            found = OBRProcess.pid(forBundleID: auto)
+        }
+        guard found > 0 else {
+            let total = OBRProcess.runningApps().count
+            return "未找到目标进程（当前可枚举 \(total) 个 App）。请在「调试 → 选择进程」里手动选游戏"
+        }
         pid = found
 
         let p = RemoteProcess(pid: pid)
@@ -92,6 +102,33 @@ final class CheatRuntime: NSObject {
             self.link?.add(to: .main, forMode: .common)
         }
         return "已连接 \(targetBundleID) · pid \(pid)"
+    }
+
+    /// 按关键字在运行中的 App 里找游戏
+    func autoDetectTarget() -> String? {
+        let keys = ["dfm", "delta", "tmgp", "tencent"]
+        for k in keys {
+            for app in OBRProcess.apps(matching: k) {
+                guard let bid = app["bundleID"] as? String,
+                      let pidNum = app["pid"] as? NSNumber, pidNum.int32Value > 0 else { continue }
+                if bid.lowercased().contains("springboard") { continue }
+                return bid
+            }
+        }
+        return nil
+    }
+
+    /// 当前运行的 App 列表（面板用来让用户手动选）
+    func runningApps() -> [(bundleID: String, pid: Int32)] {
+        var out: [(String, Int32)] = []
+        for app in OBRProcess.runningApps() {
+            guard let bid = app["bundleID"] as? String,
+                  let pidNum = app["pid"] as? NSNumber else { continue }
+            let p = pidNum.int32Value
+            guard p > 0 else { continue }
+            out.append((bid, p))
+        }
+        return out.sorted { $0.0 < $1.0 }
     }
 
     func stop() {
@@ -142,4 +179,5 @@ final class CheatRuntime: NSObject {
         }
     }
 }
+
 
