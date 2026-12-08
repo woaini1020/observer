@@ -8,6 +8,8 @@ NS_ASSUME_NONNULL_BEGIN
 + (pid_t)pidForBundleID:(NSString *)bundleID;
 + (NSArray<NSDictionary<NSString *, id> *> *)runningApps;   // @{bundleID, pid, path}
 + (BOOL)isAlive:(pid_t)pid;
+/// 按关键字（bundleID / 可执行路径，忽略大小写）筛选，keyword 为空返回全部
++ (NSArray<NSDictionary<NSString *, id> *> *)appsMatching:(nullable NSString *)keyword;
 @end
 
 /// 跨 App 悬浮层（FrontBoard 私有场景，缺失自动降级）
@@ -29,5 +31,6 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 NS_ASSUME_NONNULL_END
+
 
 
