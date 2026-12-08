@@ -77,6 +77,12 @@ enum Diagnostics {
         out.append(CheckResult(name: "attach", ok: proc.attached,
                                detail: proc.attached ? "pid \(proc.pid)" : "未连接，先点启动"))
 
+        // 签名权限（决定 task_for_pid 能不能用）
+        let tfp = OBRProcess.hasEntitlement("task_for_pid-allow")
+        let plat = OBRProcess.hasEntitlement("platform-application")
+        out.append(CheckResult(name: "entitlement", ok: tfp || plat,
+                               detail: "task_for_pid-allow=\(tfp ? "YES" : "NO") · platform-application=\(plat ? "YES" : "NO")"))
+
         // 可枚举的 App（用来确认游戏的真实 bundle id）
         let apps = OBRProcess.runningApps()
         var ids: [String] = []
@@ -267,5 +273,6 @@ enum Diagnostics {
         }
     }
 }
+
 
 
