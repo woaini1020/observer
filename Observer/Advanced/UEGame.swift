@@ -1,4 +1,4 @@
-import Foundation
+﻿import Foundation
 import CoreGraphics
 
 /// UE 对象系统访问：GObjects 遍历 + FName 解析
@@ -19,7 +19,8 @@ final class UEGame {
         let num = Int(header.int32(at: Int(DFM.gobjectsNumOffset)))
         guard num > 0, num < 2_000_000 else { return [] }
 
-        guard let tablePtr = header.uint64(at: Int(DFM.gobjectsArrayOffset)), tablePtr != 0 else { return [] }
+        let tablePtr = header.uint64(at: Int(DFM.gobjectsArrayOffset))
+        guard tablePtr != 0 else { return [] }
         guard let table = proc.read(tablePtr, size: num * 8) else { return [] }
 
         var out: [UInt64] = []
@@ -139,3 +140,4 @@ final class UEGame {
         return resolveName(index: fname) ?? ""
     }
 }
+
