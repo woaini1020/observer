@@ -13,6 +13,9 @@ final class CheatRuntime: NSObject {
     }
 
     /// 手动选中的 pid（沙盒下按名字匹配更可靠）
+    /// dylib 注入模式：目标就是自己
+    var selfMode = false
+
     var targetPid: Int32 {
         get { Int32(UserDefaults.standard.integer(forKey: "observer.targetPid")) }
         set { UserDefaults.standard.set(Int(newValue), forKey: "observer.targetPid") }
@@ -59,7 +62,8 @@ final class CheatRuntime: NSObject {
         if running { return "已在运行" }
 
         var found: pid_t = -1
-        if targetPid > 0, OBRProcess.isAlive(targetPid) {
+        if selfMode { found = getpid() }
+        if found <= 0, targetPid > 0, OBRProcess.isAlive(targetPid) {
             found = pid_t(targetPid)
         }
         if found <= 0 { found = OBRProcess.pid(forBundleID: targetBundleID) }
@@ -189,6 +193,7 @@ final class CheatRuntime: NSObject {
         }
     }
 }
+
 
 
 
