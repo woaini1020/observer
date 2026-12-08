@@ -1,4 +1,4 @@
-﻿import UIKit
+import UIKit
 
 /// 作战面板（自有界面）：分栏 透视 / 自瞄 / 物资 / 调整
 final class CheatPanel: UIViewController {
@@ -429,7 +429,7 @@ final class CheatPanel: UIViewController {
                 if hits.isEmpty {
                     self.scanStatus.text = "未找到，正在探测引擎特征…"
                     DispatchQueue.global(qos: .userInitiated).async {
-                        let probe = s.probeSignals()
+                        let probe = s.probeSignals() + " · " + s.regionStats()
                         let mods = (CheatRuntime.shared.proc?.images() ?? []).prefix(6)
                             .map { ($0.path as NSString).lastPathComponent }
                             .joined(separator: ", ")
