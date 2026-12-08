@@ -34,7 +34,7 @@ fi
 
 echo "==> 编译内核模块（kfund / libkfd）"
 KSRC="$SRC/Kernel"
-KFLAGS=(-target arm64-apple-ios$MIN_IOS -isysroot "$SDK" -fobjc-arc -O1
+KFLAGS=(-target arm64-apple-ios$MIN_IOS -isysroot "$SDK" -fobjc-arc -O1 -include "$KSRC/obs_prefix.h"
         -I "$KSRC" -I "$KSRC/libkfd" -I "$KSRC/fun" -I "$KSRC/kpf"
         -Wno-everything)
 if [ -d "$KSRC" ]; then
@@ -96,6 +96,7 @@ echo "==> 打包 .tipa"
 python3 "$ROOT/pack_tipa.py" --app "$APP" --out "$ROOT/Observer.tipa"
 
 echo "==> 完成: $ROOT/Observer.tipa  (显示名: $DISPLAY_NAME)"
+
 
 
 
