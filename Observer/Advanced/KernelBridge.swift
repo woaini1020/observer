@@ -44,7 +44,7 @@ enum KernelBridge {
 
     /// proc→task→map→pmap 链路
     static func procChain(pid: Int32) -> String {
-        guard let p = obs_proc_chain(pid) else { return "nil" }
+        let p = obs_proc_chain(pid)
         return String(cString: p)
     }
 
