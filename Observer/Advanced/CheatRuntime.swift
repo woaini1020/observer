@@ -12,6 +12,12 @@ final class CheatRuntime: NSObject {
         set { UserDefaults.standard.set(newValue, forKey: "observer.targetBundle") }
     }
 
+    /// 手动选中的 pid（沙盒下按名字匹配更可靠）
+    var targetPid: Int32 {
+        get { Int32(UserDefaults.standard.integer(forKey: "observer.targetPid")) }
+        set { UserDefaults.standard.set(Int(newValue), forKey: "observer.targetPid") }
+    }
+
     private(set) var pid: pid_t = -1
     private(set) var proc: RemoteProcess?
     private(set) var esp: ESPEngine?
@@ -52,7 +58,11 @@ final class CheatRuntime: NSObject {
     func start() -> String {
         if running { return "已在运行" }
 
-        var found = OBRProcess.pid(forBundleID: targetBundleID)
+        var found: pid_t = -1
+        if targetPid > 0, OBRProcess.isAlive(targetPid) {
+            found = pid_t(targetPid)
+        }
+        if found <= 0 { found = OBRProcess.pid(forBundleID: targetBundleID) }
         if found <= 0, let auto = autoDetectTarget() {
             targetBundleID = auto
             found = OBRProcess.pid(forBundleID: auto)
@@ -106,7 +116,7 @@ final class CheatRuntime: NSObject {
 
     /// 按关键字在运行中的 App 里找游戏
     func autoDetectTarget() -> String? {
-        let keys = ["dfm", "delta", "tmgp", "tencent"]
+        let keys = ["dfm", "delta", "tmgp", "tencent", "arena", "breakout"]
         for k in keys {
             for app in OBRProcess.apps(matching: k) {
                 guard let bid = app["bundleID"] as? String,
@@ -179,5 +189,6 @@ final class CheatRuntime: NSObject {
         }
     }
 }
+
 
 
