@@ -1,4 +1,4 @@
-import Foundation
+﻿import Foundation
 import UIKit
 
 /// 轻量日志：屏幕可见 + 落盘（Documents/observer.log，可从「文件」App 取）
@@ -122,13 +122,11 @@ enum Diagnostics {
         // 4. GWorld → PersistentLevel → Actors
         var worldOK = false
         var worldDetail = "DFM.gWorld = 0"
-        var actorCount = 0
         if DFM.gWorld != 0 {
             if let world = proc.read(DFM.gWorld, size: 8)?.uint64(at: 0), world != 0 {
                 if let level = proc.read(world + DFM.worldPersistentLevel, size: 8)?.uint64(at: 0), level != 0,
                    let arr = proc.read(level + DFM.levelActors, size: 16) {
                     let (ptr, count) = UERead.tarray(arr, at: 0)
-                    actorCount = count
                     worldOK = (ptr != 0 && count > 0)
                     worldDetail = "Actors = \(count)"
                 } else {
@@ -260,3 +258,4 @@ enum Diagnostics {
         }
     }
 }
+
