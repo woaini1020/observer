@@ -1,4 +1,4 @@
-#!/bin/bash
+﻿#!/bin/bash
 # 编译注入用 dylib（macOS 上执行）
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
@@ -29,7 +29,7 @@ xcrun -sdk iphoneos swiftc \
   -emit-library -module-name ObserverCore \
   -import-objc-header "$ADV/Bridge.h" \
   -framework UIKit -framework Foundation -framework AVFoundation -framework CoreGraphics \
-  -install_name "@executable_path/ObserverCore.dylib" \
+  -Xlinker -install_name -Xlinker "@executable_path/ObserverCore.dylib" \
   -o "$OUT" \
   "${SWIFT_FILES[@]}" \
   "$ROOT/build/OverlayBridge.o" "$ROOT/build/DylibEntry.o"
