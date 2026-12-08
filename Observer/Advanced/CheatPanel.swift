@@ -519,7 +519,8 @@ final class CheatPanel: UIViewController {
         for a in apps.prefix(25) {
             sheet.addAction(UIAlertAction(title: "\(a.bundleID)   pid \(a.pid)", style: .default) { [weak self] _ in
                 self?.runtime.targetBundleID = a.bundleID
-                self?.logView.text = "已选目标: \(a.bundleID)\n回到「透视」页点底部启动"
+                self?.runtime.targetPid = a.pid
+                self?.logView.text = "已选目标: \(a.bundleID)  pid \(a.pid)\n回到「透视」页点底部启动"
             })
         }
         sheet.addAction(UIAlertAction(title: "取消", style: .cancel))
@@ -617,6 +618,7 @@ final class CheatPanel: UIViewController {
         }
     }
 }
+
 
 
 
