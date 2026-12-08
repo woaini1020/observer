@@ -148,6 +148,7 @@ extern int proc_pidpath(int pid, void *buffer, unsigned int buffersize);
 @property (nonatomic, weak) UIView *overlayView;
 @property (nonatomic, strong) id fbScene;
 @property (nonatomic, copy) NSString *diagInfo;
+@property (nonatomic, strong) id scenePresentationManager;
 @property (nonatomic, copy) NSString *targetBundleID;
 @end
 
@@ -258,37 +259,75 @@ static void obsLoadPrivateFrameworks(void) {
     [diag appendFormat:@"\n可用类: %@", [OBROverlay sceneClassDump]];
     self.diagInfo = diag;
 
-    if (mgrClass && defClass && identClass && specClass) {
-        id mgr = ((id (*)(id, SEL))objc_msgSend)((id)mgrClass, NSSelectorFromString(@"sharedInstance"));
-        id def = ((id (*)(id, SEL))objc_msgSend)((id)defClass, NSSelectorFromString(@"new"));
+    // ---- FBScene 创建（按运行时实测类名：FBSMutableSceneIdentity + FBSMutableSceneDefinition）----
+    Class idMutable = NSClassFromString(@"FBSMutableSceneIdentity");
+    Class parClass  = NSClassFromString(@"FBSMutableSceneParameters");
+    Class setMutable= NSClassFromString(@"FBSMutableSceneSettings");
 
-        SEL identSel = NSSelectorFromString(@"identityForIdentifier:");
-        SEL specSel = NSSelectorFromString(@"specification");
-        if ([identClass respondsToSelector:identSel] && [specClass respondsToSelector:specSel]) {
-            id ident = ((id (*)(id, SEL, id))objc_msgSend)((id)identClass, identSel, @"observer.overlay");
-            id spec = ((id (*)(id, SEL))objc_msgSend)((id)specClass, specSel);
-            @try {
-                [def setValue:ident forKey:@"identity"];
-                [def setValue:spec forKey:@"specification"];
-                // 原包实测用法：createSceneWithDefinition:initialParameters:
-                SEL createSel = NSSelectorFromString(@"createSceneWithDefinition:initialParameters:");
-                if ([mgr respondsToSelector:createSel]) {
-                    id params = nil;
-                    Class paramCls = NSClassFromString(@"FBSMutableSceneParameters");
-                    if (paramCls) {
-                        params = ((id (*)(id, SEL))objc_msgSend)((id)paramCls, NSSelectorFromString(@"new"));
-                    }
-                    self.fbScene = ((id (*)(id, SEL, id, id))objc_msgSend)(mgr, createSel, def, params);
-                } else {
-                    // 兜底：老版本 SDK 的单参数版
-                    SEL oldSel = NSSelectorFromString(@"createSceneWithDefinition:");
-                    if ([mgr respondsToSelector:oldSel]) {
-                        self.fbScene = ((id (*)(id, SEL, id))objc_msgSend)(mgr, oldSel, def);
+    if (mgrClass && defClass && specClass && (idMutable || identClass)) {
+        @try {
+            id mgr = ((id (*)(id, SEL))objc_msgSend)((id)mgrClass, NSSelectorFromString(@"sharedInstance"));
+
+            // 1) 场景标识
+            Class idCls = idMutable ?: identClass;
+            id ident = ((id (*)(id, SEL))objc_msgSend)((id)idCls, NSSelectorFromString(@"new"));
+            NSString *identStr = @"observer.overlay";
+            SEL setIdent = NSSelectorFromString(@"setIdentifier:");
+            SEL setIdentStr = NSSelectorFromString(@"setIdentityString:");
+            if ([ident respondsToSelector:setIdentStr]) {
+                ((void (*)(id, SEL, id))objc_msgSend)(ident, setIdentStr, identStr);
+            } else if ([ident respondsToSelector:setIdent]) {
+                ((void (*)(id, SEL, id))objc_msgSend)(ident, setIdent, identStr);
+            }
+            [diag appendFormat:@"\nidentCls=%@", NSStringFromClass(idCls)];
+
+            // 2) 场景规格
+            id spec = ((id (*)(id, SEL))objc_msgSend)((id)specClass, NSSelectorFromString(@"specification"));
+
+            // 3) 场景定义
+            id def = ((id (*)(id, SEL))objc_msgSend)((id)defClass, NSSelectorFromString(@"new"));
+            @try { [def setValue:ident forKey:@"identity"]; } @catch (NSException *e) {}
+            @try { [def setValue:spec forKey:@"specification"]; } @catch (NSException *e) {}
+
+            // 4) initialParameters
+            id params = nil;
+            if (parClass) {
+                params = ((id (*)(id, SEL))objc_msgSend)((id)parClass, NSSelectorFromString(@"new"));
+                SEL setSpec = NSSelectorFromString(@"setSpecification:");
+                if ([params respondsToSelector:setSpec]) {
+                    ((void (*)(id, SEL, id))objc_msgSend)(params, setSpec, spec);
+                }
+                if (setMutable) {
+                    id settings = ((id (*)(id, SEL, id))objc_msgSend)((id)setMutable, NSSelectorFromString(@"settingsWithSpecification:"), spec);
+                    SEL setSet = NSSelectorFromString(@"setSettings:");
+                    if (settings && [params respondsToSelector:setSet]) {
+                        ((void (*)(id, SEL, id))objc_msgSend)(params, setSet, settings);
                     }
                 }
-            } @catch (NSException *e) {
-                NSLog(@"[OBR] scene 构造失败: %@", e.reason);
             }
+
+            // 5) 创建场景
+            SEL createSel = NSSelectorFromString(@"createSceneWithDefinition:initialParameters:");
+            if ([mgr respondsToSelector:createSel]) {
+                self.fbScene = ((id (*)(id, SEL, id, id))objc_msgSend)(mgr, createSel, def, params);
+            }
+            [diag appendFormat:@"\nscene=%@", self.fbScene ? @"建好" : @"nil"];
+
+            // 6) 激活
+            if (self.fbScene) {
+                SEL act = NSSelectorFromString(@"activateWithTransitionContext:");
+                if ([self.fbScene respondsToSelector:act]) {
+                    ((void (*)(id, SEL, id))objc_msgSend)(self.fbScene, act, nil);
+                    [diag appendFormat:@" 已激活"];
+                }
+                SEL pmSel = NSSelectorFromString(@"uiPresentationManager");
+                if ([self.fbScene respondsToSelector:pmSel]) {
+                    self.scenePresentationManager = ((id (*)(id, SEL))objc_msgSend)(self.fbScene, pmSel);
+                    [diag appendFormat:@" pm=%@", self.scenePresentationManager ? @"有" : @"无"];
+                }
+            }
+        } @catch (NSException *e) {
+            [diag appendFormat:@"\n异常:%@", e.reason];
         }
     }
 
