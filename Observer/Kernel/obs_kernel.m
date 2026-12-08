@@ -249,3 +249,30 @@ uint64_t obs_proc_base_probe(pid_t pid)
     if (!tte) return 0;
     return obs_translate(tte, 0x100000000ULL);
 }
+// MARK: - proc → task → map → pmap 链路诊断
+const char *obs_proc_chain(pid_t pid)
+{
+    static char buf[512];
+    if (!g_kfd) { snprintf(buf, sizeof(buf), "内核未初始化"); return buf; }
+
+    uint64_t kernproc = get_kernproc();
+    uint64_t self = getProc(pid);
+    if (!self || self == (uint64_t)-1) {
+        snprintf(buf, sizeof(buf), "getProc(%d) 失败 kernproc=0x%llx off_pid=0x%x off_prev=0x%x",
+                 pid, (unsigned long long)kernproc, off_p_pid, off_p_list_le_prev);
+        return buf;
+    }
+    uint64_t proc_ro = kread64(self + off_p_proc_ro);
+    uint64_t task = proc_ro ? kread64(proc_ro + off_p_ro_pr_task) : 0;
+    uint64_t vmmap = task ? kread64(task + 0x28) : 0;
+    uint64_t pmap = vmmap ? kread64(vmmap + 0x40) : 0;
+    uint64_t tte = pmap ? kread64(pmap) : 0;
+
+    snprintf(buf, sizeof(buf),
+             "proc=0x%llx ro=0x%llx task=0x%llx map=0x%llx pmap=0x%llx tte=0x%llx | off_ro=0x%x off_task=0x%x",
+             (unsigned long long)self, (unsigned long long)proc_ro,
+             (unsigned long long)task, (unsigned long long)vmmap,
+             (unsigned long long)pmap, (unsigned long long)tte,
+             off_p_proc_ro, off_p_ro_pr_task);
+    return buf;
+}
