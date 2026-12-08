@@ -508,19 +508,39 @@ final class CheatPanel: UIViewController {
     }
 
     @objc private func pickProcess() {
-        let apps = runtime.runningApps()
-        guard !apps.isEmpty else {
-            logView.text = "枚举不到 App。说明没有 task_for_pid 权限，或 TrollStore 安装时没保留 entitlement"
+        logView.text = "正在探测进程（逐个尝试 attach，约 10 秒）…"
+        DispatchQueue.global(qos: .userInitiated).async {
+            let list = ProcessProbe.snapshot()
+            DispatchQueue.main.async { self.presentProcessList(list) }
+        }
+    }
+
+    private func presentProcessList(_ list: [ProbeEntry]) {
+        guard !list.isEmpty else {
+            logView.text = """
+            可 attach 的进程 0 个。
+            → 说明缺 task_for_pid 权限：TrollStore 安装时必须保留 entitlement
+              task_for_pid-allow / com.apple.private.cs.debugger
+            重新编译并重装一次，或在 TrollStore 里删除后重新安装。
+            """
             return
         }
+
+        let gameKeys = ["dfm", "delta", "tmgp", "tencent", "arena", "breakout", "proxima"]
+        let games = ProcessProbe.match(list, keywords: gameKeys)
+        let ordered = games + list.filter { e in !games.contains(where: { $0.pid == e.pid }) }
+
+        logView.text = "可读进程 \(list.count) 个，疑似游戏 \(games.count) 个\n"
+            + ordered.prefix(12).map { "\($0.pid)\t\($0.shortName)" }.joined(separator: "\n")
+
         let sheet = UIAlertController(title: "选择目标进程",
-                                      message: "共 \(apps.count) 个，选游戏那行",
+                                      message: "共 \(list.count) 个可读",
                                       preferredStyle: .actionSheet)
-        for a in apps.prefix(25) {
-            sheet.addAction(UIAlertAction(title: "\(a.bundleID)   pid \(a.pid)", style: .default) { [weak self] _ in
-                self?.runtime.targetBundleID = a.bundleID
-                self?.runtime.targetPid = a.pid
-                self?.logView.text = "已选目标: \(a.bundleID)  pid \(a.pid)\n回到「透视」页点底部启动"
+        for e in ordered.prefix(25) {
+            sheet.addAction(UIAlertAction(title: "\(e.shortName)   pid \(e.pid)", style: .default) { [weak self] _ in
+                self?.runtime.targetPid = e.pid
+                self?.runtime.targetBundleID = e.path
+                self?.logView.text = "已选: \(e.path)\npid \(e.pid)。回「透视」页点底部启动"
             })
         }
         sheet.addAction(UIAlertAction(title: "取消", style: .cancel))
@@ -618,6 +638,7 @@ final class CheatPanel: UIViewController {
         }
     }
 }
+
 
 
 
