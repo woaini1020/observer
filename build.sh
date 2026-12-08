@@ -1,7 +1,7 @@
 #!/bin/bash
 # 观测者 Observer —— 一键构建 .app 并打成 .tipa（在 macOS 上执行）
 # 依赖：Xcode Command Line Tools（xcode-select --install）+ python3
-set -euo pipefail
+set -eu
 
 APP_NAME="Observer"
 DISPLAY_NAME="观测者"
