@@ -78,7 +78,9 @@ final class CheatRuntime: NSObject {
         pid = found
 
         let p = RemoteProcess(pid: pid)
-        guard p.attach() else {
+        if selfMode {
+            p.attachSelf()
+        } else if !p.attach() {
             return "attach 失败（pid \(pid)）：权限不足或目标有保护"
         }
         proc = p
@@ -193,6 +195,7 @@ final class CheatRuntime: NSObject {
         }
     }
 }
+
 
 
 
