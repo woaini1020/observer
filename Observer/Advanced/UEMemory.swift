@@ -1,4 +1,4 @@
-﻿import Foundation
+import Foundation
 import Darwin
 import Darwin.Mach
 
@@ -56,7 +56,12 @@ final class RemoteProcess {
     // MARK: - 读
 
     func read(_ address: UInt64, size: Int) -> Data? {
-        guard attached, address != 0, size > 0, size <= (64 << 20) else { return nil }
+        guard address != 0, size > 0, size <= (64 << 20) else { return nil }
+        // 内核读写已就绪时优先走内核通道（task_for_pid 读不到的游戏也能读）
+        if KernelBridge.ready, let kd = KernelBridge.readProcess(pid: pid, addr: address, size: size) {
+            return kd
+        }
+        guard attached else { return nil }
         var buf = [UInt8](repeating: 0, count: size)
         var got: mach_vm_size_t = 0
 
