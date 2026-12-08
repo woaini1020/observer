@@ -97,6 +97,9 @@ enum Diagnostics {
             out.append(CheckResult(name: "探针", ok: !line.contains("FAIL"), detail: line))
         }
 
+        out.append(CheckResult(name: "内核自测", ok: KernelBridge.selfTest().contains("✅"),
+                               detail: KernelBridge.selfTest()))
+
         out.append(CheckResult(name: "内核链路", ok: KernelBridge.ready,
                                detail: KernelBridge.diagnose(pid: proc.pid)))
 
