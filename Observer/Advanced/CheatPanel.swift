@@ -71,6 +71,7 @@ final class CheatPanel: UIViewController {
     private let diagButton = UIButton(type: .system)
     private let saveLogButton = UIButton(type: .system)
     private let clearLogButton = UIButton(type: .system)
+    private let pickProcessButton = UIButton(type: .system)
 
     init(overlay: ESPOverlayView) {
         self.overlay = overlay
@@ -464,11 +465,12 @@ final class CheatPanel: UIViewController {
         logView.text = "点「自检」开始逐级检查\n日志同时写入 Documents/observer.log"
         card.addSubview(logView)
 
-        let bw = (w - 20 - 16) / 3
+        let bw = (w - 20 - 24) / 4
         let buttons: [(UIButton, String, Selector, CGFloat)] = [
             (diagButton, "自检", #selector(runDiagnostics), 10),
-            (saveLogButton, "日志路径", #selector(showLogPath), 10 + bw + 8),
-            (clearLogButton, "清空", #selector(clearLog), 10 + (bw + 8) * 2)
+            (pickProcessButton, "选进程", #selector(pickProcess), 10 + bw + 6),
+            (saveLogButton, "日志", #selector(showLogPath), 10 + (bw + 6) * 2),
+            (clearLogButton, "清空", #selector(clearLog), 10 + (bw + 6) * 3)
         ]
         for (b, title, sel, x) in buttons {
             b.setTitle(title, for: .normal)
@@ -503,6 +505,29 @@ final class CheatPanel: UIViewController {
                 self.logView.scrollRangeToVisible(NSRange(location: self.logView.text.count - 1, length: 1))
             }
         }
+    }
+
+    @objc private func pickProcess() {
+        let apps = runtime.runningApps()
+        guard !apps.isEmpty else {
+            logView.text = "枚举不到 App。说明没有 task_for_pid 权限，或 TrollStore 安装时没保留 entitlement"
+            return
+        }
+        let sheet = UIAlertController(title: "选择目标进程",
+                                      message: "共 \(apps.count) 个，选游戏那行",
+                                      preferredStyle: .actionSheet)
+        for a in apps.prefix(25) {
+            sheet.addAction(UIAlertAction(title: "\(a.bundleID)   pid \(a.pid)", style: .default) { [weak self] _ in
+                self?.runtime.targetBundleID = a.bundleID
+                self?.logView.text = "已选目标: \(a.bundleID)\n回到「透视」页点底部启动"
+            })
+        }
+        sheet.addAction(UIAlertAction(title: "取消", style: .cancel))
+        if let pop = sheet.popoverPresentationController {
+            pop.sourceView = pickProcessButton
+            pop.sourceRect = pickProcessButton.bounds
+        }
+        present(sheet, animated: true)
     }
 
     @objc private func showLogPath() {
@@ -592,6 +617,7 @@ final class CheatPanel: UIViewController {
         }
     }
 }
+
 
 
 
