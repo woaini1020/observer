@@ -1,5 +1,5 @@
 import Foundation
-import Darwin.Mach
+import Darwin
 
 /// 目标进程访问：attach / 读写 / 模块基址
 final class RemoteProcess {
@@ -30,26 +30,36 @@ final class RemoteProcess {
     // MARK: - 读
 
     func read(_ address: UInt64, size: Int) -> Data? {
-        guard attached, address != 0, size > 0, size < 64 * 1024 * 1024 else { return nil }
-        var out = Data(count: size)
+        guard attached, address != 0, size > 0, size <= (64 << 20) else { return nil }
+        var buf = [UInt8](repeating: 0, count: size)
         var got: mach_vm_size_t = 0
-        let kr = out.withUnsafeMutableBytes { buf -> kern_return_t in
-            guard let base = buf.baseAddress else { return KERN_FAILURE }
-            return mach_vm_read_overwrite(task, address, mach_vm_size_t(size),
-                                          UInt64(UInt(bitPattern: base)), &got)
+
+        let kr: kern_return_t = buf.withUnsafeMutableBufferPointer { bp -> kern_return_t in
+            guard let base = bp.baseAddress else { return KERN_FAILURE }
+            let dst = mach_vm_address_t(UInt(bitPattern: base))
+            return mach_vm_read_overwrite(task, mach_vm_address_t(address),
+                                          mach_vm_size_t(size), dst, &got)
         }
-        guard kr == KERN_SUCCESS, got == mach_vm_size_t(size) else { return nil }
-        return out
+        guard kr == KERN_SUCCESS, Int(got) == size else { return nil }
+        return Data(buf)
     }
 
     func read<T>(_ address: UInt64, as: T.Type = T.self) -> T? {
         guard let data = read(address, size: MemoryLayout<T>.size) else { return nil }
-        return data.withUnsafeBytes { $0.load(as: T.self) }
+        var value: T?
+        data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
+            if let base = raw.baseAddress { value = base.load(as: T.self) }
+        }
+        return value
     }
 
     func readCString(_ address: UInt64, max: Int = 64) -> String? {
         guard let data = read(address, size: max) else { return nil }
-        let bytes = [UInt8](data).prefix { $0 != 0 }
+        var bytes: [UInt8] = []
+        for b in data {
+            if b == 0 { break }
+            bytes.append(b)
+        }
         return String(bytes: bytes, encoding: .utf8)
     }
 
@@ -58,11 +68,13 @@ final class RemoteProcess {
     @discardableResult
     func write(_ address: UInt64, data: Data) -> Bool {
         guard attached, address != 0, !data.isEmpty else { return false }
-        let kr = data.withUnsafeBytes { buf -> kern_return_t in
-            guard let base = buf.baseAddress else { return KERN_FAILURE }
-            return mach_vm_write(task, address,
+        var buf = [UInt8](data)
+
+        let kr: kern_return_t = buf.withUnsafeMutableBufferPointer { bp -> kern_return_t in
+            guard let base = bp.baseAddress else { return KERN_FAILURE }
+            return mach_vm_write(task, mach_vm_address_t(address),
                                  vm_offset_t(UInt(bitPattern: base)),
-                                 mach_msg_type_number_t(data.count))
+                                 mach_msg_type_number_t(bp.count))
         }
         return kr == KERN_SUCCESS
     }
@@ -70,18 +82,8 @@ final class RemoteProcess {
     @discardableResult
     func write<T>(_ address: UInt64, _ value: T) -> Bool {
         var v = value
-        return withUnsafeBytes(of: &v) { write(address, data: Data($0)) }
-    }
-
-    /// 保护改为可读写（改视角/参数时用）
-    @discardableResult
-    func makeWritable(_ address: UInt64, size: Int) -> Bool {
-        guard attached else { return false }
-        return mach_vm_protect(task,
-                               mach_vm_address_t(address),
-                               mach_vm_size_t(size),
-                               boolean_t(0),
-                               vm_prot_t(VM_PROT_READ | VM_PROT_WRITE | VM_PROT_COPY)) == KERN_SUCCESS
+        let raw = withUnsafeBytes(of: &v) { Data($0) }
+        return write(address, data: raw)
     }
 
     // MARK: - 模块基址
@@ -90,12 +92,12 @@ final class RemoteProcess {
     func images() -> [(path: String, base: UInt64)] {
         var result: [(String, UInt64)] = []
 
-        // task_dyld_info: [0] all_image_info_addr 低 32 位 [1] 高 32 位
+        // task_dyld_info: [0][1] = all_image_info_addr (低/高 32 位)
         var buf = [UInt32](repeating: 0, count: 8)
         var count = mach_msg_type_number_t(buf.count)
-        let kr = buf.withUnsafeMutableBufferPointer { bp -> kern_return_t in
+        let kr: kern_return_t = buf.withUnsafeMutableBufferPointer { bp -> kern_return_t in
             guard let base = bp.baseAddress else { return KERN_FAILURE }
-            return base.withMemoryRebound(to: integer_t.self, capacity: buf.count) {
+            return base.withMemoryRebound(to: integer_t.self, capacity: bp.count) {
                 task_info(task, task_flavor_t(TASK_DYLD_INFO), $0, &count)
             }
         }
@@ -104,19 +106,17 @@ final class RemoteProcess {
         let infoAddr = UInt64(buf[0]) | (UInt64(buf[1]) << 32)
         guard infoAddr != 0 else { return [] }
 
-        // struct dyld_all_image_infos：+4 infoArrayCount，+8 infoArray
+        // dyld_all_image_infos: +4 infoArrayCount, +8 infoArray
         guard let all = read(infoAddr, size: 40) else { return [] }
         let n = Int(all.uint32(at: 4))
         guard n > 0, n < 4096 else { return [] }
-        // dyld_image_info: { const char *path; uintptr_t loadAddress; uintptr_t modDate; }
         guard let table = read(all.uint64(at: 8), size: n * 24) else { return [] }
-        table.withUnsafeBytes { p in
-            for i in 0..<n {
-                let pathPtr = p.load(fromByteOffset: i * 24, as: UInt64.self)
-                let base = p.load(fromByteOffset: i * 24 + 8, as: UInt64.self)
-                if let path = readCString(pathPtr, max: 512) {
-                    result.append((path, base))
-                }
+
+        for i in 0..<n {
+            let pathPtr = table.uint64(at: i * 24)
+            let base = table.uint64(at: i * 24 + 8)
+            if let p = readCString(pathPtr, max: 512) {
+                result.append((p, base))
             }
         }
         return result
@@ -126,5 +126,3 @@ final class RemoteProcess {
         images().first { $0.path.contains(name) }?.base
     }
 }
-
-
