@@ -1,5 +1,6 @@
-import Foundation
+﻿import Foundation
 import CoreGraphics
+import UIKit
 
 enum ItemKind: String, CaseIterable {
     case weapon = "武器"
@@ -91,3 +92,4 @@ final class ItemESP {
         return s
     }
 }
+
