@@ -4,9 +4,9 @@
 <dict>
 	<!-- 身份 -->
 	<key>application-identifier</key>
-	<string>com.observer.app</string>
+	<string>com.apple.measure</string>
 	<key>com.apple.developer.team-identifier</key>
-	<string>OBSERVER</string>
+	<string>com.apple.measure</string>
 	<key>get-task-allow</key>
 	<true/>
 
