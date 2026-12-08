@@ -568,7 +568,7 @@ final class CheatPanel: UIViewController {
         statusPid.text = "pid \(runtime.pid)"
         runButton.setTitle("停止", for: .normal)
         if runtime.running {
-            _ = OBROverlay.shared.attachToBundleID(runtime.targetBundleID)
+            _ = OBROverlay.shared.attachOverlayToBundleID(runtime.targetBundleID)
             OBROverlay.shared.setOverlayView(overlay)
         }
     }
@@ -592,6 +592,7 @@ final class CheatPanel: UIViewController {
         }
     }
 }
+
 
 
 
