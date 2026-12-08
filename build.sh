@@ -39,7 +39,7 @@ KFLAGS=(-target arm64-apple-ios$MIN_IOS -isysroot "$SDK" -fobjc-arc -O1
         -Wno-everything)
 if [ -d "$KSRC" ]; then
   # 纯 C 入口
-  xcrun -sdk iphoneos clang "${KFLAGS[@]}" -c "$KSRC/obs_kernel.c" -o "$BUILD/obs_kernel.o"
+  xcrun -sdk iphoneos clang "${KFLAGS[@]}" -x objective-c -c "$KSRC/obs_kernel.c" -o "$BUILD/obs_kernel.o"
   OBJ_FILES+=("$BUILD/obs_kernel.o")
   # fun / kpf 下的 ObjC 与 C
   for f in "$KSRC"/fun/*.m "$KSRC"/fun/*.c "$KSRC"/kpf/*.m; do
@@ -96,5 +96,6 @@ echo "==> 打包 .tipa"
 python3 "$ROOT/pack_tipa.py" --app "$APP" --out "$ROOT/Observer.tipa"
 
 echo "==> 完成: $ROOT/Observer.tipa  (显示名: $DISPLAY_NAME)"
+
 
 
