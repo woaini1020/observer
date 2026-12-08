@@ -1,4 +1,4 @@
-﻿#!/bin/bash
+#!/bin/bash
 # 观测者 Observer —— 一键构建 .app 并打成 .tipa（在 macOS 上执行）
 # 依赖：Xcode Command Line Tools（xcode-select --install）+ python3
 set -euo pipefail
@@ -30,6 +30,29 @@ if [ -f "$ADV/OverlayBridge.m" ]; then
     -c "$ADV/OverlayBridge.m" \
     -o "$BUILD/OverlayBridge.o"
   OBJ_FILES+=("$BUILD/OverlayBridge.o")
+fi
+
+echo "==> 编译内核模块（kfund / libkfd）"
+KSRC="$SRC/Kernel"
+KFLAGS=(-target arm64-apple-ios$MIN_IOS -isysroot "$SDK" -fobjc-arc -O1
+        -I "$KSRC" -I "$KSRC/libkfd" -I "$KSRC/fun" -I "$KSRC/kpf"
+        -Wno-everything)
+if [ -d "$KSRC" ]; then
+  # 纯 C 入口
+  xcrun -sdk iphoneos clang "${KFLAGS[@]}" -c "$KSRC/obs_kernel.c" -o "$BUILD/obs_kernel.o"
+  OBJ_FILES+=("$BUILD/obs_kernel.o")
+  # fun / kpf 下的 ObjC 与 C
+  for f in "$KSRC"/fun/*.m "$KSRC"/fun/*.c "$KSRC"/kpf/*.m; do
+    [ -f "$f" ] || continue
+    o="$BUILD/$(basename "${f%.*}").o"
+    if [[ "$f" == *.c ]]; then
+      xcrun -sdk iphoneos clang "${KFLAGS[@]}" -c "$f" -o "$o"
+    else
+      xcrun -sdk iphoneos clang "${KFLAGS[@]}" -c "$f" -o "$o"
+    fi
+    OBJ_FILES+=("$o")
+  done
+  echo "    内核目标文件: ${#OBJ_FILES[@]} 个"
 fi
 
 echo "==> 编译 Swift (arm64, iOS $MIN_IOS)"
