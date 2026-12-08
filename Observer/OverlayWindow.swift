@@ -1,4 +1,4 @@
-import UIKit
+﻿import UIKit
 
 /// 悬浮层窗口：高于状态栏，默认完全穿透触摸
 final class OverlayWindow: UIWindow {
@@ -10,7 +10,7 @@ final class OverlayWindow: UIWindow {
 
     override init(windowScene: UIWindowScene) {
         super.init(windowScene: windowScene)
-        windowLevel = UIWindow.Level.statusBar + 1
+        windowLevel = UIWindow.Level(rawValue: UIWindow.Level.statusBar.rawValue + 1)
         backgroundColor = .clear
         isOpaque = false
     }
@@ -57,3 +57,4 @@ final class OverlayController: UIViewController {
         crosshair.showRuler = engine.showRuler
     }
 }
+
