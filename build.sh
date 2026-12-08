@@ -1,4 +1,4 @@
-#!/bin/bash
+﻿#!/bin/bash
 # 观测者 Observer —— 一键构建 .app 并打成 .tipa（在 macOS 上执行）
 # 依赖：Xcode Command Line Tools（xcode-select --install）+ python3
 set -euo pipefail
@@ -42,7 +42,7 @@ if [ -d "$KSRC" ]; then
   xcrun -sdk iphoneos clang "${KFLAGS[@]}" -x objective-c -c "$KSRC/obs_kernel.m" -o "$BUILD/obs_kernel.o"
   OBJ_FILES+=("$BUILD/obs_kernel.o")
   # fun / kpf 下的 ObjC 与 C
-  for f in "$KSRC"/fun/*.m "$KSRC"/fun/*.c "$KSRC"/kpf/*.m; do
+  for f in "$KSRC"/fun/*.m "$KSRC"/fun/*.c "$KSRC"/fun/ppl/*.m "$KSRC"/kpf/*.m; do
     [ -f "$f" ] || continue
     o="$BUILD/$(basename "${f%.*}").o"
     if [[ "$f" == *.c ]]; then
@@ -96,6 +96,7 @@ echo "==> 打包 .tipa"
 python3 "$ROOT/pack_tipa.py" --app "$APP" --out "$ROOT/Observer.tipa"
 
 echo "==> 完成: $ROOT/Observer.tipa  (显示名: $DISPLAY_NAME)"
+
 
 
 
