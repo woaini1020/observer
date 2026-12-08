@@ -34,7 +34,7 @@ fi
 
 echo "==> 编译内核模块（kfund / libkfd）"
 KSRC="$SRC/Kernel"
-KFLAGS=(-target arm64-apple-ios$MIN_IOS -isysroot "$SDK" -fobjc-arc -O1 -include "$KSRC/obs_prefix.h"
+KFLAGS=(-target arm64-apple-ios$MIN_IOS -isysroot "$SDK" -fobjc-arc -fmodules -O1 -include "$KSRC/obs_prefix.h"
         -I "$KSRC" -I "$KSRC/libkfd" -I "$KSRC/fun" -I "$KSRC/kpf"
         -Wno-everything)
 if [ -d "$KSRC" ]; then
