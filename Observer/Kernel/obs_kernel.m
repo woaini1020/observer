@@ -86,7 +86,10 @@ const char *obs_kernel_init(void)
         return g_status;
     }
 
-    uint64_t kbase = get_vm_kernel_link_addr();
+    // 必须用「链接地址 + slide」，否则 patchfinder 内部 kslide 会算成 0，符号全部找不到
+    uint64_t linkAddr = get_vm_kernel_link_addr();
+    uint64_t slide = get_kslide();
+    uint64_t kbase = linkAddr + slide;
 
     if (setjmp(g_jb) == 0) {
         g_jb_active = 1;
@@ -94,8 +97,10 @@ const char *obs_kernel_init(void)
         g_jb_active = 0;
     } else {
         g_jb_active = 0;
-        snprintf(g_status, sizeof(g_status), "kopen OK(0x%llx) 但 patchfinder 失败",
-                 (unsigned long long)g_kfd);
+        snprintf(g_status, sizeof(g_status), "kopen OK(0x%llx) 但 patchfinder 失败 link=0x%llx slide=0x%llx",
+                 (unsigned long long)g_kfd,
+                 (unsigned long long)linkAddr,
+                 (unsigned long long)slide);
         return g_status;
     }
 
@@ -146,6 +151,12 @@ uint64_t obs_kernel_slide(void) { return g_kfd ? get_kslide() : 0; }
 #define OBS_PAGE_SIZE   0x4000ULL          // 16K
 #define OBS_PAGE_OFF    0x3FFFULL
 
+/// patchfinder 是否已把物理地址转换所需的偏移填好
+int obs_offsets_ready(void)
+{
+    return (off_gPhysBase && off_gVirtBase && off_ptov_table) ? 1 : 0;
+}
+
 uint64_t obs_proc_task(pid_t pid)
 {
     if (!g_kfd) return 0;
@@ -174,14 +185,18 @@ static uint64_t obs_translate(uint64_t tte, uint64_t va)
 
     uint64_t t2 = p1 & OBS_PAGE_MASK;
     if (!t2) return 0;
+    uint64_t t2k = do_phystokv(t2);
+    if (!t2k) return 0;
     uint64_t i2 = (va >> 25) & 0x7FF;
-    uint64_t p2 = kread64(do_phystokv(t2) + i2 * 8);
+    uint64_t p2 = kread64(t2k + i2 * 8);
     if ((p2 & 0x3) != 0x3) return 0;
 
     uint64_t t3 = p2 & OBS_PAGE_MASK;
     if (!t3) return 0;
+    uint64_t t3k = do_phystokv(t3);
+    if (!t3k) return 0;
     uint64_t i3 = (va >> 14) & 0x7FF;
-    uint64_t p3 = kread64(do_phystokv(t3) + i3 * 8);
+    uint64_t p3 = kread64(t3k + i3 * 8);
     if ((p3 & 0x3) != 0x3) return 0;
 
     return p3 & OBS_PAGE_MASK;
@@ -190,6 +205,8 @@ static uint64_t obs_translate(uint64_t tte, uint64_t va)
 int obs_proc_read(pid_t pid, uint64_t va, void *dst, uint64_t size)
 {
     if (!g_kfd || !dst || size == 0) return -1;
+    // 关键安全阀：没有物理地址转换所需的偏移就绝不遍历页表（会 panic）
+    if (!obs_offsets_ready()) return -6;
 
     static pid_t cachedPid = 0;
     static uint64_t cachedTte = 0;
@@ -210,7 +227,9 @@ int obs_proc_read(pid_t pid, uint64_t va, void *dst, uint64_t size)
         uint64_t inPage = cur & OBS_PAGE_OFF;
         uint64_t n = OBS_PAGE_SIZE - inPage;
         if (n > size - done) n = size - done;
-        do_kread(do_phystokv(pageBase + inPage), out + done, n);
+        uint64_t srcKv = do_phystokv(pageBase + inPage);
+        if (!srcKv) return -7;
+        do_kread(srcKv, out + done, n);
         done += n;
     }
     return 0;
