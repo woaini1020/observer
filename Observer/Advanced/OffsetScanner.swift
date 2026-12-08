@@ -1,4 +1,4 @@
-﻿import Foundation
+import Foundation
 import Darwin.Mach
 
 // iOS SDK 未导出 mach_vm_region，用 silgen 绑定
@@ -346,6 +346,15 @@ final class OffsetScanner {
             if out.count > 4096 { break }
         }
         return out
+    }
+
+    /// 区域枚举统计（诊断用）
+    func regionStats() -> String {
+        let all = allRegions()
+        let wr = all.filter { ($0.protection & Int32(VM_PROT_WRITE)) != 0 && $0.size > 0x1000 }
+        let totalMB = all.reduce(UInt64(0)) { $0 + $1.size } / 1_048_576
+        let wrMB = wr.reduce(UInt64(0)) { $0 + $1.size } / 1_048_576
+        return "regions=\(all.count) writable=\(wr.count) total=\(totalMB)MB wr=\(wrMB)MB"
     }
 
     private func writableRegions() -> [Region] {
