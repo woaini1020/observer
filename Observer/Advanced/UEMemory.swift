@@ -22,6 +22,30 @@ final class RemoteProcess {
     let pid: pid_t
     private(set) var task: mach_port_t = 0
     private(set) var attached = false
+    /// images() 的中间结果，供诊断
+    var lastImageDebug = ""
+    /// 读游戏 Mach-O 头验证读取是否真实
+    func machHeaderProbe() -> String {
+        var buf = [UInt32](repeating: 0, count: 8)
+        var count = mach_msg_type_number_t(buf.count)
+        let kr: kern_return_t = buf.withUnsafeMutableBufferPointer { bp -> kern_return_t in
+            guard let base = bp.baseAddress else { return KERN_FAILURE }
+            return base.withMemoryRebound(to: integer_t.self, capacity: bp.count) {
+                task_info(task, task_flavor_t(TASK_DYLD_INFO), $0, &count)
+            }
+        }
+        guard kr == KERN_SUCCESS else { return "TASK_DYLD_INFO FAIL kr=\(kr)" }
+        let infoAddr = UInt64(buf[0]) | (UInt64(buf[1]) << 32)
+        guard infoAddr != 0, let all = read(infoAddr, size: 24) else { return "读 dyld info 失败 @0x\(String(infoAddr, radix: 16))" }
+        let n = all.uint32(at: 4)
+        let arrayPtr = all.uint64(at: 8)
+        guard n > 0, n < 4096, let table = read(arrayPtr, size: 24) else { return "info=0x\(String(infoAddr, radix: 16)) n=\(n) array=0x\(String(arrayPtr, radix: 16)) 读表失败" }
+        let firstAddr = table.uint64(at: 8)
+        guard let head = read(firstAddr, size: 16) else { return "n=\(n) 首镜像=0x\(String(firstAddr, radix: 16)) 读头失败" }
+        let magic = head.uint32(at: 0)
+        return "n=\(n) 首镜像=0x\(String(firstAddr, radix: 16)) magic=0x\(String(magic, radix: 16)) \(magic == 0xFEEDFACF || magic == 0xCFFAEDFE ? "✅ 读出真实内存" : "❌ 读到的是空/错误数据")"
+    }
+
     private var ownsTaskPort = false
 
     init(pid: pid_t) {
