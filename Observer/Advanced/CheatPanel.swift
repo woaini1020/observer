@@ -521,11 +521,23 @@ final class CheatPanel: UIViewController {
     }
 
     @objc private func runKernel() {
-        logView.text = "正在尝试内核利用（失败可能导致设备重启）…"
+        let fmt = DateFormatter()
+        fmt.dateFormat = "HH:mm:ss"
+        let t0 = fmt.string(from: Date())
+        logView.text = "[\(t0)] 内核按钮已触发，正在执行 exploit…\n（可能重启设备，请等 20 秒）"
+        Diag.shared.log("内核按钮触发", tag: "🧠")
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
+            guard let self = self else { return }
+            if self.logView.text?.contains("已触发") == true {
+                self.logView.text = "[\(t0)] 20 秒无返回 —— exploit 卡住。\n强制退出重开再试；仍卡住说明该内核不兼容。"
+            }
+        }
+
         DispatchQueue.global(qos: .userInitiated).async {
             let msg = KernelBridge.initialize()
             DispatchQueue.main.async {
-                self.logView.text = msg
+                self.logView.text = "[\(t0)] \(msg)"
                 Diag.shared.log(msg, tag: "🧠")
             }
         }
