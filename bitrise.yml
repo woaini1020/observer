@@ -1,0 +1,40 @@
+---
+format_version: '13'
+default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
+project_type: other
+
+workflows:
+  observer-tipa:
+    steps:
+      - script@1:
+          title: Show toolchain
+          inputs:
+            - content: |
+                set -ex
+                xcodebuild -version
+                xcrun --sdk iphoneos --show-sdk-path
+      - script@1:
+          title: Build .app and .tipa
+          inputs:
+            - content: |
+                set -ex
+                chmod +x build.sh
+                ./build.sh
+      - script@1:
+          title: Verify tipa
+          inputs:
+            - content: |
+                set -e
+                f=$(find . -name '*.tipa' | head -1)
+                python3 - "$f" <<'PY'
+                import sys, zipfile, os
+                p = sys.argv[1]
+                z = zipfile.ZipFile(p)
+                names = [i.filename for i in z.infolist()]
+                assert all(n.startswith("Payload/") for n in names), names[:5]
+                assert z.testzip() is None
+                print(p, os.path.getsize(p), "bytes", len(names), "entries")
+                PY
+      - deploy-to-bitrise-io@2:
+          inputs:
+            - deploy_path: "*.tipa"
