@@ -9,6 +9,8 @@ enum KernelBridge {
     }
 
     static var ready: Bool { obs_kernel_ready() == 1 }
+    /// 物理地址转换偏移是否就绪（未就绪时禁止走页表遍历，否则会 panic）
+    static var procReadReady: Bool { obs_offsets_ready() == 1 }
     static var kernelBase: UInt64 { obs_kernel_base() }
 
     /// 从内核虚拟地址读一块内存
