@@ -97,6 +97,9 @@ enum Diagnostics {
             out.append(CheckResult(name: "探针", ok: !line.contains("FAIL"), detail: line))
         }
 
+        out.append(CheckResult(name: "内核链路", ok: KernelBridge.ready,
+                               detail: KernelBridge.diagnose(pid: proc.pid)))
+
         out.append(CheckResult(name: "attach", ok: proc.attached,
                                detail: proc.attached ? "pid \(proc.pid)" : "未连接，先点启动"))
 
