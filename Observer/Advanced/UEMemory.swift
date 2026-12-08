@@ -58,7 +58,7 @@ final class RemoteProcess {
     func read(_ address: UInt64, size: Int) -> Data? {
         guard address != 0, size > 0, size <= (64 << 20) else { return nil }
         // 内核读写已就绪时优先走内核通道（task_for_pid 读不到的游戏也能读）
-        if KernelBridge.ready, let kd = KernelBridge.readProcess(pid: pid, addr: address, size: size) {
+        if KernelBridge.procReadReady, let kd = KernelBridge.readProcess(pid: pid, addr: address, size: size) {
             return kd
         }
         guard attached else { return nil }
