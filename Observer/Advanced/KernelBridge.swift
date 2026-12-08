@@ -25,14 +25,19 @@ enum KernelBridge {
     }
 
     /// 读目标进程内存（走内核页表遍历，不需要 task_for_pid）
+    /// 内核读失败后置位，避免每次扫描都重试
+    private static var kernelReadBroken = false
+
     static func readProcess(pid: Int32, addr: UInt64, size: Int) -> Data? {
+        if kernelReadBroken { return nil }
         guard ready, size > 0 else { return nil }
         var buf = [UInt8](repeating: 0, count: size)
         let r: Int32 = buf.withUnsafeMutableBytes { raw in
             guard let base = raw.baseAddress else { return -1 }
             return obs_proc_read(pid, addr, base, UInt64(size))
         }
-        return r == 0 ? Data(buf) : nil
+        if r != 0 { kernelReadBroken = true; return nil }
+        return Data(buf)
     }
 
     static func procBaseProbe(pid: Int32) -> UInt64 { obs_proc_base_probe(pid) }
