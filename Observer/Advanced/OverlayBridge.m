@@ -1,6 +1,14 @@
 ﻿#import "Bridge.h"
-#import <libproc.h>
-#import <sys/sysctl.h>
+
+// iOS SDK 不提供 libproc.h，符号存在于 libsystem，手动声明
+extern int proc_listpids(unsigned int type, unsigned int typeinfo, void *buffer, int buffersize);
+extern int proc_pidpath(int pid, void *buffer, unsigned int buffersize);
+#ifndef PROC_ALL_PIDS
+#define PROC_ALL_PIDS 1
+#endif
+#ifndef PROC_PIDPATHINFO_MAXSIZE
+#define PROC_PIDPATHINFO_MAXSIZE 4096
+#endif
 #import <dlfcn.h>
 #import <mach/mach.h>
 #import <objc/message.h>
@@ -232,5 +240,6 @@ static IOHIDEventRef (*s_digitizer_finger)(double, int, int, int, int, double);
 }
 
 @end
+
 
 
