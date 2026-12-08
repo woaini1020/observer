@@ -70,7 +70,7 @@ xcrun -sdk iphoneos swiftc \
   -swift-version 5 \
   -O -whole-module-optimization \
   -import-objc-header "$ADV/Bridge.h" \
-  -framework UIKit -framework Foundation -framework AVFoundation \
+  -framework UIKit -framework Foundation -framework AVFoundation -framework IOKit \
   -framework CoreGraphics -framework Metal -framework MetalKit \
   -o "$APP/$APP_NAME" \
   "${SWIFT_SOURCES[@]}" \
