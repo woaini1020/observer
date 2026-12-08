@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>观测者 · Observer — 界面预览</title>
+<style>
+  :root{
+    --bg:#0E1016; --panel:#161A24; --panel2:#1C2130; --stroke:rgba(255,255,255,.08);
+    --ink:#F7F8FA; --dim:#9AA1B2; --mint:#5CEFB8; --amber:#FFB851; --coral:#FF6B61;
+    --radius:22px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{
+    margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;gap:48px;
+    background:radial-gradient(1200px 800px at 20% 0%,#1B2130 0%,#0B0D12 55%,#07080B 100%);
+    font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:var(--ink);
+    padding:40px 24px;flex-wrap:wrap;
+  }
+  .phone{
+    width:393px;height:852px;border-radius:54px;background:var(--bg);position:relative;
+    box-shadow:0 40px 80px rgba(0,0,0,.6),0 0 0 10px #05060A,0 0 0 11px #232838;
+    overflow:hidden;display:flex;flex-direction:column;
+  }
+  .notch{position:absolute;top:12px;left:50%;transform:translateX(-50%);width:112px;height:30px;border-radius:16px;background:#05060A;z-index:30}
+  .statusbar{height:54px;display:flex;align-items:center;justify-content:space-between;padding:0 26px;font-size:13px;font-weight:600;color:#E9ECF2;letter-spacing:.3px}
+  .statusbar .right{display:flex;gap:5px;align-items:center}
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--mint);box-shadow:0 0 10px var(--mint)}
+
+  .head{padding:2px 22px 12px;display:flex;align-items:center;justify-content:space-between}
+  .brand{display:flex;flex-direction:column;gap:3px}
+  .brand h1{font-size:21px;margin:0;letter-spacing:.5px}
+  .brand span{font-size:11px;color:var(--dim);letter-spacing:2.4px;text-transform:uppercase}
+  .livebadge{
+    display:flex;align-items:center;gap:7px;padding:7px 13px;border-radius:14px;
+    background:rgba(92,239,184,.10);border:1px solid rgba(92,239,184,.32);color:var(--mint);
+    font-size:11px;font-weight:700;letter-spacing:1px
+  }
+  .livebadge i{width:7px;height:7px;border-radius:50%;background:var(--mint);animation:pulse 1.6s infinite}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.8)}}
+
+  /* 取景卡 */
+  .viewwrap{position:relative;margin:0 18px;border-radius:28px;overflow:hidden;height:326px;
+    background:linear-gradient(160deg,#1D2436,#121722 55%,#0C1017);
+    border:1px solid var(--stroke);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+  .scene{position:absolute;inset:0;opacity:.55;
+    background:
+      radial-gradient(160px 160px at 30% 34%,rgba(92,239,184,.20),transparent 70%),
+      radial-gradient(220px 220px at 74% 64%,rgba(88,140,255,.18),transparent 72%),
+      repeating-linear-gradient(115deg,rgba(255,255,255,.045) 0 2px,transparent 2px 26px)}
+  .grid{position:absolute;inset:0;opacity:.5}
+  .grid:before,.grid:after{content:"";position:absolute;inset:0;
+    background-image:linear-gradient(rgba(255,255,255,.08) 1px,transparent 1px),
+                     linear-gradient(90deg,rgba(255,255,255,.08) 1px,transparent 1px);
+    background-size:44px 44px}
+  .rect{position:absolute;border:1.6px solid var(--mint);border-radius:8px;
+    box-shadow:0 0 16px rgba(92,239,184,.35),inset 0 0 22px rgba(92,239,184,.08)}
+  .rect b{position:absolute;left:0;top:-18px;font-size:9px;font-weight:800;letter-spacing:.6px;
+    background:var(--mint);color:#06110C;padding:2px 6px;border-radius:5px}
+  .cross{position:absolute;left:50%;top:50%;width:54px;height:54px;transform:translate(-50%,-50%)}
+  .cross:before,.cross:after{content:"";position:absolute;background:rgba(255,255,255,.9)}
+  .cross:before{left:50%;top:0;width:1.4px;height:100%;transform:translateX(-50%)}
+  .cross:after{top:50%;left:0;height:1.4px;width:100%;transform:translateY(-50%)}
+  .cross span{position:absolute;left:50%;top:50%;width:9px;height:9px;border-radius:50%;
+    transform:translate(-50%,-50%);border:1.4px solid var(--coral)}
+  .hud{position:absolute;left:14px;bottom:14px;display:flex;gap:7px}
+  .chip{padding:6px 11px;border-radius:11px;font-size:11px;font-weight:700;
+    background:rgba(6,10,16,.62);border:1px solid rgba(255,255,255,.10);backdrop-filter:blur(14px);color:#DDE3EE}
+  .chip.acc{color:var(--amber);border-color:rgba(255,184,81,.35)}
+  .zoomrail{position:absolute;right:12px;top:50%;transform:translateY(-50%);
+    width:40px;height:196px;border-radius:20px;background:rgba(6,10,16,.55);
+    border:1px solid rgba(255,255,255,.09);backdrop-filter:blur(14px);
+    display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:12px 0}
+  .zoomrail .tick{width:14px;height:1.4px;background:rgba(255,255,255,.22);border-radius:1px}
+  .zoomrail .knob{width:30px;height:30px;border-radius:50%;background:var(--mint);
+    display:grid;place-items:center;font-size:10px;font-weight:900;color:#06110C;
+    box-shadow:0 0 0 5px rgba(92,239,184,.14),0 6px 14px rgba(0,0,0,.5)}
+  .zoomval{position:absolute;right:58px;top:50%;transform:translateY(-50%);
+    font-size:11px;color:var(--mint);font-weight:800;letter-spacing:.5px}
+
+  /* 快捷动作 */
+  .quick{display:flex;gap:10px;margin:16px 18px 0}
+  .qbtn{flex:1;height:62px;border-radius:18px;background:var(--panel);border:1px solid var(--stroke);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+    font-size:11px;color:#CFD6E4;font-weight:600}
+  .qbtn svg{width:19px;height:19px;stroke:#CFD6E4;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .qbtn.on{background:rgba(92,239,184,.10);border-color:rgba(92,239,184,.34);color:var(--mint)}
+  .qbtn.on svg{stroke:var(--mint)}
+
+  /* 面板 */
+  .panel{margin:14px 18px 0;background:var(--panel);border:1px solid var(--stroke);border-radius:22px;padding:6px 16px}
+  .row{display:flex;align-items:center;justify-content:space-between;padding:13px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+  .row:last-child{border-bottom:none}
+  .row .t{display:flex;flex-direction:column;gap:3px}
+  .row .t b{font-size:14px;font-weight:600}
+  .row .t small{font-size:11px;color:var(--dim)}
+  .sw{width:46px;height:27px;border-radius:14px;background:#2A3142;position:relative;transition:.2s}
+  .sw:after{content:"";position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;background:#8A93A8;transition:.2s}
+  .sw.on{background:rgba(92,239,184,.28)}
+  .sw.on:after{left:22px;background:var(--mint)}
+
+  /* 底栏 */
+  .tabbar{position:absolute;left:18px;right:18px;bottom:26px;height:66px;border-radius:24px;
+    background:rgba(22,26,36,.86);border:1px solid var(--stroke);backdrop-filter:blur(22px);
+    display:flex;align-items:center;justify-content:space-around;padding:0 8px}
+  .tab{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10px;color:#7F879A;font-weight:600;width:64px}
+  .tab svg{width:21px;height:21px;stroke:#7F879A;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .tab.on{color:var(--mint)}
+  .tab.on svg{stroke:var(--mint)}
+  .tab.on:after{content:"";width:16px;height:2.5px;border-radius:2px;background:var(--mint);margin-top:1px}
+  .fab{width:52px;height:52px;border-radius:18px;background:linear-gradient(150deg,#5CEFB8,#3BC6F5);
+    display:grid;place-items:center;box-shadow:0 10px 24px rgba(92,239,184,.28)}
+  .fab svg{width:24px;height:24px;stroke:#06110C;fill:none;stroke-width:2;stroke-linecap:round}
+
+  /* 说明栏 */
+  .legend{max-width:360px;display:flex;flex-direction:column;gap:16px}
+  .legend h2{font-size:26px;margin:0 0 4px;letter-spacing:.5px}
+  .legend p{margin:0;color:#8F97A9;font-size:13px;line-height:1.85}
+  .legend .k{color:var(--mint);font-weight:700}
+  .legend ul{margin:6px 0 0;padding-left:18px;color:#9AA1B2;font-size:12.5px;line-height:2}
+  .tag{display:inline-block;font-size:10px;letter-spacing:1.6px;text-transform:uppercase;
+    color:#79839A;border:1px solid #2A3142;border-radius:8px;padding:4px 9px}
+</style>
+</head>
+<body>
+
+<div class="phone">
+  <div class="notch"></div>
+  <div class="statusbar">
+    <span>9:41</span>
+    <span class="right"><span class="dot"></span>观测中</span>
+  </div>
+
+  <div class="head">
+    <div class="brand">
+      <h1>观测者</h1>
+      <span>OBSERVER / LIVE</span>
+    </div>
+    <div class="livebadge"><i></i>OVERLAY ON</div>
+  </div>
+
+  <div class="viewwrap">
+    <div class="scene"></div>
+    <div class="grid"></div>
+    <div class="rect" style="left:16%;top:22%;width:26%;height:19%"><b>TGT 01</b></div>
+    <div class="rect" style="left:58%;top:52%;width:22%;height:17%;border-color:#FFB851;box-shadow:0 0 16px rgba(255,184,81,.35)"><b style="background:#FFB851">TGT 02</b></div>
+    <div class="cross"><span></span></div>
+    <div class="hud">
+      <div class="chip acc">4.6×</div>
+      <div class="chip">FOV 62°</div>
+    </div>
+    <div class="zoomval">4.6×</div>
+    <div class="zoomrail">
+      <div class="tick"></div><div class="tick"></div>
+      <div class="knob">4.6</div>
+      <div class="tick"></div><div class="tick"></div>
+    </div>
+  </div>
+
+  <div class="quick">
+    <div class="qbtn on">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+      标线
+    </div>
+    <div class="qbtn">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 3v18"/></svg>
+      网格
+    </div>
+    <div class="qbtn">
+      <svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="3.2"/></svg>
+      定格
+    </div>
+    <div class="qbtn">
+      <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h13"/></svg>
+      标尺
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="row">
+      <div class="t"><b>悬浮层</b><small>叠加于其他应用之上</small></div>
+      <div class="sw on"></div>
+    </div>
+    <div class="row">
+      <div class="t"><b>触控穿透</b><small>不拦截手势，仅绘制</small></div>
+      <div class="sw on"></div>
+    </div>
+    <div class="row">
+      <div class="t"><b>自动标定</b><small>按帧率自适应刷新</small></div>
+      <div class="sw"></div>
+    </div>
+  </div>
+
+  <div class="tabbar">
+    <div class="tab on">
+      <svg viewBox="0 0 24 24"><path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+      视野
+    </div>
+    <div class="tab">
+      <svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="6"/></svg>
+      标线
+    </div>
+    <div class="fab">
+      <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>
+    </div>
+    <div class="tab">
+      <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9h6v6H9z"/></svg>
+      工具
+    </div>
+    <div class="tab">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 13.7H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      参数
+    </div>
+  </div>
+</div>
+
+<div class="legend">
+  <span class="tag">全新视觉 · 非 ImGui</span>
+  <h2>观测者 <span style="color:#5CEFB8">Observer</span></h2>
+  <p>功能与原包同源：<span class="k">悬浮叠加</span>、<span class="k">实时取景与变焦</span>、<span class="k">标线/网格/标尺</span>、<span class="k">触控穿透</span>、<span class="k">参数持久化</span>。</p>
+  <ul>
+    <li>深色玻璃拟态 + 薄荷绿主色，胶囊导航</li>
+    <li>右侧竖向变焦轨，带刻度与浮点读数</li>
+    <li>取景卡内直接绘制标线 / 网格 / 目标框</li>
+    <li>底部四段导航 + 中央动作键</li>
+    <li>所有开关即时生效，写入本地参数</li>
+  </ul>
+  <p style="margin-top:10px;font-size:12px;color:#6F778A">← 左侧为 iPhone 393×852 实机比例预览，源码见 Observer/ 工程</p>
+</div>
+
+</body>
+</html>

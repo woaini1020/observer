@@ -1,0 +1,53 @@
+# Azure DevOps 备用流水线（GitHub 连不上时用）
+# 用法：dev.azure.com 建免费账号 → New project → Pipelines → New pipeline
+#       → 选 Azure Repos Git（把工程 push 上去）或 GitHub → Existing YAML → 指定本文件
+
+trigger:
+  branches:
+    include:
+      - main
+      - master
+
+pool:
+  vmImage: 'macOS-14'
+
+steps:
+  - checkout: self
+
+  - bash: |
+      set -e
+      xcodebuild -version
+      xcrun --sdk iphoneos --show-sdk-path
+    displayName: 'Toolchain'
+
+  - bash: |
+      set -e
+      BUILD=$(find . -maxdepth 3 -name build.sh -not -path './.git/*' | head -1)
+      if [ -z "$BUILD" ]; then echo "build.sh not found"; exit 1; fi
+      DIR=$(dirname "$BUILD")
+      echo "project: $DIR"
+      cd "$DIR"
+      chmod +x build.sh
+      ./build.sh
+    displayName: 'Build .app + .tipa'
+
+  - bash: |
+      set -e
+      f=$(find . -name '*.tipa' | head -1)
+      if [ -z "$f" ]; then echo "no tipa produced"; exit 1; fi
+      python3 - <<PY
+      import zipfile, os
+      p = "$f"
+      z = zipfile.ZipFile(p)
+      names = [i.filename for i in z.infolist()]
+      assert all(n.startswith("Payload/") for n in names), names[:5]
+      assert z.testzip() is None
+      print(p, os.path.getsize(p), "bytes", len(names), "entries")
+      PY
+      mkdir -p "$BUILD_ARTIFACTSTAGINGDIRECTORY/out"
+      cp "$f" "$BUILD_ARTIFACTSTAGINGDIRECTORY/out/"
+    displayName: 'Verify + stage'
+
+  - publish: $(Build.ArtifactStagingDirectory)/out
+    artifact: Observer-tipa
+    displayName: 'Publish .tipa'

@@ -1,0 +1,62 @@
+name: build-tipa
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+
+      - name: Locate project
+        id: loc
+        run: |
+          set -e
+          BUILD=$(find . -maxdepth 3 -name build.sh -not -path './.git/*' | head -1)
+          if [ -z "$BUILD" ]; then
+            echo "找不到 build.sh，检查上传的目录结构"; exit 1
+          fi
+          DIR=$(dirname "$BUILD")
+          echo "dir=$DIR" >> $GITHUB_OUTPUT
+          echo "project: $DIR"
+
+      - name: Build .app + .tipa
+        run: |
+          cd "${{ steps.loc.outputs.dir }}"
+          chmod +x build.sh
+          ./build.sh
+
+      - name: Verify tipa
+        run: |
+          python3 - <<'PY'
+          import zipfile, os, glob
+          hits = glob.glob("**/*.tipa", recursive=True)
+          assert hits, "没有生成 .tipa"
+          p = hits[0]
+          z = zipfile.ZipFile(p)
+          names = [i.filename for i in z.infolist()]
+          assert all(n.startswith("Payload/") for n in names), names[:5]
+          assert z.testzip() is None
+          exe = [n for n in names if n.endswith("/Observer")][0]
+          print(p, os.path.getsize(p), "bytes", len(names), "entries")
+          print("exe:", exe)
+          print("\n".join(names))
+          PY
+
+      - name: Upload tipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: Observer-tipa
+          path: "**/Observer.tipa"
+          if-no-files-found: error

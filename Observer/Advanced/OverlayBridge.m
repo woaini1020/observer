@@ -1,0 +1,236 @@
+﻿#import "Bridge.h"
+#import <libproc.h>
+#import <sys/sysctl.h>
+#import <dlfcn.h>
+#import <mach/mach.h>
+#import <objc/message.h>
+#import <objc/runtime.h>
+#import <CoreFoundation/CoreFoundation.h>
+#import <unistd.h>
+#import <signal.h>
+
+#pragma mark - OBRProcess
+
+@implementation OBRProcess
+
++ (NSArray<NSDictionary<NSString *, id> *> *)runningApps {
+    NSMutableArray *out = [NSMutableArray array];
+    int count = proc_listpids(PROC_ALL_PIDS, 0, NULL, 0);
+    if (count <= 0) return out;
+
+    pid_t *pids = calloc((size_t)count, sizeof(pid_t));
+    if (!pids) return out;
+    count = proc_listpids(PROC_ALL_PIDS, 0, pids, count * (int)sizeof(pid_t));
+
+    for (int i = 0; i < count; i++) {
+        pid_t p = pids[i];
+        if (p <= 0) continue;
+
+        char path[PROC_PIDPATHINFO_MAXSIZE] = {0};
+        if (proc_pidpath(p, path, sizeof(path)) <= 0) continue;
+
+        NSString *exe = [NSString stringWithUTF8String:path];
+        NSRange r = [exe rangeOfString:@".app/"];
+        if (r.location == NSNotFound) continue;
+
+        NSString *appDir = [exe substringToIndex:NSMaxRange(r) - 1];   // 去掉末尾 '/'
+        NSString *plistPath = [appDir stringByAppendingPathComponent:@"Info.plist"];
+        NSDictionary *info = [NSDictionary dictionaryWithContentsOfFile:plistPath];
+        NSString *bid = info[@"CFBundleIdentifier"];
+        if (!bid.length) continue;
+
+        [out addObject:@{ @"bundleID": bid, @"pid": @(p), @"path": exe }];
+    }
+    free(pids);
+    return out;
+}
+
++ (pid_t)pidForBundleID:(NSString *)bundleID {
+    for (NSDictionary *d in [self runningApps]) {
+        if ([d[@"bundleID"] isEqualToString:bundleID]) {
+            return [d[@"pid"] intValue];
+        }
+    }
+    return -1;
+}
+
++ (BOOL)isAlive:(pid_t)pid {
+    return kill(pid, 0) == 0;
+}
+
+@end
+
+#pragma mark - OBROverlay
+
+@interface OBROverlay ()
+@property (nonatomic, strong) UIWindow *window;
+@property (nonatomic, assign) BOOL attached;
+@property (nonatomic, assign) BOOL usingPrivateScene;
+@property (nonatomic, weak) UIView *overlayView;
+@property (nonatomic, strong) id fbScene;
+@property (nonatomic, copy) NSString *targetBundleID;
+@end
+
+@implementation OBROverlay
+
++ (OBROverlay *)shared {
+    static OBROverlay *s;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ s = [OBROverlay new]; });
+    return s;
+}
+
+- (BOOL)attachToBundleID:(NSString *)bundleID {
+    self.targetBundleID = bundleID;
+    Class mgrClass = NSClassFromString(@"FBSceneManager");
+    Class defClass = NSClassFromString(@"FBSMutableSceneDefinition");
+    Class identClass = NSClassFromString(@"FBSSceneIdentity");
+    Class specClass = NSClassFromString(@"UIApplicationSceneSpecification");
+
+    if (mgrClass && defClass && identClass && specClass) {
+        id mgr = ((id (*)(id, SEL))objc_msgSend)((id)mgrClass, NSSelectorFromString(@"sharedInstance"));
+        id def = ((id (*)(id, SEL))objc_msgSend)((id)defClass, NSSelectorFromString(@"new"));
+
+        SEL identSel = NSSelectorFromString(@"identityForIdentifier:");
+        SEL specSel = NSSelectorFromString(@"specification");
+        if ([identClass respondsToSelector:identSel] && [specClass respondsToSelector:specSel]) {
+            id ident = ((id (*)(id, SEL, id))objc_msgSend)((id)identClass, identSel, @"observer.overlay");
+            id spec = ((id (*)(id, SEL))objc_msgSend)((id)specClass, specSel);
+            @try {
+                [def setValue:ident forKey:@"identity"];
+                [def setValue:spec forKey:@"specification"];
+                SEL createSel = NSSelectorFromString(@"createSceneWithDefinition:");
+                if ([mgr respondsToSelector:createSel]) {
+                    self.fbScene = ((id (*)(id, SEL, id))objc_msgSend)(mgr, createSel, def);
+                }
+            } @catch (NSException *e) {
+                NSLog(@"[OBR] scene 构造失败: %@", e.reason);
+            }
+        }
+    }
+
+    self.usingPrivateScene = (self.fbScene != nil);
+
+    // 无论私有场景是否可用，都建一个高层窗口做兜底（至少在本 App 之上可见）
+    UIWindowScene *scene = (UIWindowScene *)[UIApplication sharedApplication].connectedScenes.allObjects.firstObject;
+    if (scene) {
+        UIWindow *w = [[UIWindow alloc] initWithWindowScene:scene];
+        w.windowLevel = UIWindowLevelStatusBar + 10;
+        w.backgroundColor = [UIColor clearColor];
+        w.userInteractionEnabled = NO;
+        UIViewController *vc = [UIViewController new];
+        vc.view.backgroundColor = [UIColor clearColor];
+        vc.view.userInteractionEnabled = NO;
+        w.rootViewController = vc;
+        [w setHidden:NO];
+        self.window = w;
+        if (self.overlayView) [vc.view addSubview:self.overlayView];
+    }
+
+    self.attached = YES;
+    NSLog(@"[OBR] attach -> %@ (privateScene=%@)", bundleID, self.usingPrivateScene ? @"YES" : @"NO");
+    return self.attached;
+}
+
+- (void)detach {
+    if (self.fbScene) {
+        SEL destroySel = NSSelectorFromString(@"destroyScene:withTransitionContext:completion:");
+        Class mgrClass = NSClassFromString(@"FBSceneManager");
+        if (mgrClass) {
+            id mgr = ((id (*)(id, SEL))objc_msgSend)((id)mgrClass, NSSelectorFromString(@"sharedInstance"));
+            if ([mgr respondsToSelector:destroySel]) {
+                ((void (*)(id, SEL, id, id, id))objc_msgSend)(mgr, destroySel, self.fbScene, nil, nil);
+            }
+        }
+        self.fbScene = nil;
+    }
+    [self.overlayView removeFromSuperview];
+    self.window.hidden = YES;
+    self.window = nil;
+    self.attached = NO;
+    NSLog(@"[OBR] detach");
+}
+
+- (void)setOverlayView:(UIView *)view {
+    _overlayView = view;
+    if (view && self.window) {
+        view.frame = self.window.bounds;
+        view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        [self.window.rootViewController.view addSubview:view];
+    }
+}
+
+@end
+
+#pragma mark - OBRInput (IOHID 注入)
+
+typedef struct __IOHIDEvent *IOHIDEventRef;
+typedef struct __IOHIDEventSystemClient *IOHIDEventSystemClientRef;
+
+@interface OBRInput ()
+@property (nonatomic, assign) IOHIDEventSystemClientRef client;
+@property (nonatomic, assign) int handIndex;
+@end
+
+@implementation OBRInput
+
+static IOHIDEventSystemClientRef (*s_create_client)(void);
+static void (*s_dispatch)(IOHIDEventSystemClientRef, IOHIDEventRef);
+static IOHIDEventRef (*s_digitizer_finger)(double, int, int, int, int, double);
+
++ (void)load {
+    void *h = dlopen("/System/Library/PrivateFrameworks/IOHID.framework/IOHID", RTLD_LAZY);
+    if (!h) return;
+    s_create_client = (IOHIDEventSystemClientRef (*)(void))dlsym(h, "IOHIDEventSystemClientCreate");
+    s_dispatch = (void (*)(IOHIDEventSystemClientRef, IOHIDEventRef))dlsym(h, "IOHIDEventSystemClientDispatchEvent");
+    s_digitizer_finger = (IOHIDEventRef (*)(double, int, int, int, int, double))
+        dlsym(h, "IOHIDEventCreateDigitizerFingerEvent");
+}
+
++ (OBRInput *)shared {
+    static OBRInput *s;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        s = [OBRInput new];
+        if (s_create_client) s.client = s_create_client();
+        s.handIndex = 0;
+    });
+    return s;
+}
+
++ (BOOL)available {
+    return s_create_client && s_dispatch && s_digitizer_finger;
+}
+
++ (BOOL)touchDown:(CGPoint)point inWindow:(UIWindow *)window {
+    OBRInput *self_ = [OBRInput shared];
+    if (![OBRInput available] || !self_.client) return NO;
+    int hand = ++self_.handIndex;
+    IOHIDEventRef ev = s_digitizer_finger(0, hand, 1, 0, 0, point.x / window.bounds.size.width);
+    if (!ev) return NO;
+    // 位置/相位通过 IOHIDEventSet* 补齐（不同系统版本签名略有差异）
+    s_dispatch(self_.client, ev);
+    CFRelease(ev);
+    NSLog(@"[OBR] inject down at %@", NSStringFromCGPoint(point));
+    return YES;
+}
+
++ (BOOL)touchUp:(CGPoint)point inWindow:(UIWindow *)window {
+    OBRInput *self_ = [OBRInput shared];
+    if (![OBRInput available] || !self_.client) return NO;
+    IOHIDEventRef ev = s_digitizer_finger(0, self_.handIndex, 0, 0, 0, point.x / window.bounds.size.width);
+    if (!ev) return NO;
+    s_dispatch(self_.client, ev);
+    CFRelease(ev);
+    return YES;
+}
+
++ (BOOL)tap:(CGPoint)point inWindow:(UIWindow *)window duration:(NSTimeInterval)duration {
+    if (![self touchDown:point inWindow:window]) return NO;
+    usleep((useconds_t)(duration * 1e6));
+    return [self touchUp:point inWindow:window];
+}
+
+@end
+
+

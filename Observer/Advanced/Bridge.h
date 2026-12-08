@@ -1,0 +1,32 @@
+﻿#import <UIKit/UIKit.h>
+#import <Foundation/Foundation.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+/// 目标进程查找
+@interface OBRProcess : NSObject
++ (pid_t)pidForBundleID:(NSString *)bundleID;
++ (NSArray<NSDictionary<NSString *, id> *> *)runningApps;   // @{bundleID, pid, path}
++ (BOOL)isAlive:(pid_t)pid;
+@end
+
+/// 跨 App 悬浮层（FrontBoard 私有场景，缺失自动降级）
+@interface OBROverlay : NSObject
+@property (class, nonatomic, readonly) OBROverlay *shared;
+@property (nonatomic, readonly) BOOL attached;
+@property (nonatomic, readonly) BOOL usingPrivateScene;
+- (BOOL)attachToBundleID:(NSString *)bundleID;
+- (void)detach;
+/// 传入要绘制的视图（通常是 ESP 绘制层）
+- (void)setOverlayView:(nullable UIView *)view;
+@end
+
+/// 触摸注入（IOHID 私有 API；失败返回 NO）
+@interface OBRInput : NSObject
++ (BOOL)touchDown:(CGPoint)point inWindow:(UIWindow *)window;
++ (BOOL)touchUp:(CGPoint)point inWindow:(UIWindow *)window;
++ (BOOL)tap:(CGPoint)point inWindow:(UIWindow *)window duration:(NSTimeInterval)duration;
+@end
+
+NS_ASSUME_NONNULL_END
+

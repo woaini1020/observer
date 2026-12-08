@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>观测者 · 作战面板</title>
+<style>
+  :root{
+    --bg:#0E1016; --panel:#161A24; --panel2:#1C2130; --stroke:rgba(255,255,255,.08);
+    --ink:#F7F8FA; --dim:#9AA1B2; --mint:#5CEFB8; --amber:#FFB851; --coral:#FF6B61;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;gap:44px;
+    background:radial-gradient(1100px 760px at 22% 0%,#1B2130 0%,#0B0D12 58%,#07080B 100%);
+    font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:var(--ink);padding:40px;flex-wrap:wrap}
+  .phone{width:393px;height:852px;border-radius:44px;background:var(--bg);position:relative;overflow:hidden;
+    box-shadow:0 40px 80px rgba(0,0,0,.6),0 0 0 10px #05060A,0 0 0 11px #232838;display:flex;flex-direction:column}
+  .grabber{width:44px;height:5px;border-radius:3px;background:#2B3244;margin:12px auto 6px}
+  .head{display:flex;align-items:center;justify-content:space-between;padding:8px 20px 4px}
+  .head h1{font-size:21px;margin:0}
+  .head span{font-size:13px;color:var(--dim)}
+  .status{margin:10px 18px 0;background:var(--panel);border:1px solid var(--stroke);border-radius:16px;
+    padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+  .status .main{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 8px var(--mint)}
+  .status .meta{display:flex;gap:16px;font-size:10.5px;color:var(--dim);font-family:ui-monospace,monospace}
+  .tabs{display:flex;margin:12px 18px 0;background:var(--panel);border:1px solid var(--stroke);
+    border-radius:14px;padding:4px}
+  .tab{flex:1;text-align:center;padding:9px 0;font-size:13px;font-weight:600;color:var(--dim);border-radius:11px}
+  .tab.on{color:var(--mint);background:rgba(92,239,184,.12)}
+  .body{flex:1;overflow:hidden;padding:14px 18px 0}
+  .card{background:var(--panel);border:1px solid var(--stroke);border-radius:20px;padding:6px 14px}
+  .row{display:flex;align-items:center;justify-content:space-between;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.045)}
+  .row:last-child{border-bottom:none}
+  .row .t b{font-size:13.5px;font-weight:600;display:block}
+  .row .t small{font-size:10.5px;color:var(--dim)}
+  .sw{width:44px;height:26px;border-radius:13px;background:#2A3142;position:relative}
+  .sw:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#8A93A8}
+  .sw.on{background:rgba(92,239,184,.28)}
+  .sw.on:after{left:21px;background:var(--mint)}
+  .slider{padding:10px 0 6px}
+  .slider .lab{display:flex;justify-content:space-between;font-size:12.5px;font-weight:600}
+  .slider .lab em{font-style:normal;color:var(--mint);font-family:ui-monospace,monospace;font-size:12px}
+  .track{height:4px;border-radius:2px;background:rgba(255,255,255,.12);margin-top:10px;position:relative}
+  .track i{position:absolute;left:0;top:0;height:4px;border-radius:2px;background:var(--mint);display:block}
+  .track b{position:absolute;top:-6px;width:16px;height:16px;border-radius:50%;background:#fff;
+    box-shadow:0 2px 6px rgba(0,0,0,.5);margin-left:-8px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;padding:12px 0 14px}
+  .chip{font-size:11px;font-weight:600;padding:7px 12px;border-radius:12px;border:1px solid;background:rgba(255,255,255,.04)}
+  .hint{font-size:10px;color:#6F778A;line-height:1.7;padding:8px 2px 0}
+  .run{margin:10px 18px 26px;height:52px;border-radius:18px;background:linear-gradient(150deg,#5CEFB8,#3BC6F5);
+    display:grid;place-items:center;font-weight:800;color:#04120C;letter-spacing:.5px}
+  .legend{max-width:340px;display:flex;flex-direction:column;gap:14px}
+  .legend h2{font-size:24px;margin:0}
+  .legend p{color:#8F97A9;font-size:13px;line-height:1.9;margin:0}
+  .legend li{color:#9AA1B2;font-size:12.5px;line-height:2}
+  .tag{display:inline-block;font-size:10px;letter-spacing:1.6px;text-transform:uppercase;color:#79839A;
+    border:1px solid #2A3142;border-radius:8px;padding:4px 9px}
+</style>
+</head>
+<body>
+
+<div class="phone">
+  <div class="grabber"></div>
+  <div class="head"><h1>作战面板</h1><span>关闭</span></div>
+
+  <div class="status">
+    <div class="main"><span class="dot"></span>已连接 com.tencent.tmgp.dfm</div>
+    <div class="meta"><span>pid 1842</span><span>58 fps</span><span>12 人 / 27 物</span></div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab on">透视</div>
+    <div class="tab">自瞄</div>
+    <div class="tab">物资</div>
+    <div class="tab">调整</div>
+  </div>
+
+  <div class="body">
+    <div class="card">
+      <div class="row"><div class="t"><b>人物方框</b><small>包围盒 + 四角</small></div><div class="sw on"></div></div>
+      <div class="row"><div class="t"><b>角色名称</b><small>PlayerState 名字</small></div><div class="sw on"></div></div>
+      <div class="row"><div class="t"><b>距离</b><small>米制显示</small></div><div class="sw on"></div></div>
+      <div class="row"><div class="t"><b>血量条</b><small>左侧竖条 + 护甲</small></div><div class="sw on"></div></div>
+      <div class="row"><div class="t"><b>武器名</b><small>当前手持</small></div><div class="sw on"></div></div>
+      <div class="row"><div class="t"><b>骨骼连线</b><small>需要骨骼偏移</small></div><div class="sw"></div></div>
+      <div class="slider">
+        <div class="lab"><span>绘制距离</span><em>400 m</em></div>
+        <div class="track"><i style="width:47%"></i><b style="left:47%"></b></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:12px">
+      <div class="slider"><div class="lab"><span>物资类型</span><em>按类过滤</em></div></div>
+      <div class="chips">
+        <span class="chip" style="color:#FFB851;border-color:rgba(255,184,81,.45);background:rgba(255,184,81,.16)">武器</span>
+        <span class="chip" style="color:#FADB6B;border-color:rgba(250,219,107,.45);background:rgba(250,219,107,.16)">弹药</span>
+        <span class="chip" style="color:#8CC7FF;border-color:rgba(140,199,255,.45);background:rgba(140,199,255,.16)">护甲</span>
+        <span class="chip" style="color:#FF7A7A;border-color:rgba(255,122,122,.45);background:rgba(255,122,122,.16)">医疗</span>
+        <span class="chip" style="color:#D99EFF;border-color:rgba(217,158,255,.45);background:rgba(217,158,255,.16)">贵重</span>
+        <span class="chip" style="color:#BFC6D4;border-color:rgba(255,255,255,.18);background:rgba(255,255,255,.05)">容器</span>
+        <span class="chip" style="color:#5CEFB8;border-color:rgba(92,239,184,.45);background:rgba(92,239,184,.16)">物资</span>
+      </div>
+      <div class="hint">关闭的类别不绘制，也不参与投影计算。</div>
+    </div>
+  </div>
+
+  <div class="run">停止</div>
+</div>
+
+<div class="legend">
+  <span class="tag">自有界面 · 非 ImGui</span>
+  <h2>作战面板</h2>
+  <p>四栏结构：<b style="color:#5CEFB8">透视</b> / <b style="color:#5CEFB8">自瞄</b> / <b style="color:#5CEFB8">物资</b> / <b style="color:#5CEFB8">调整</b>，全部深色玻璃卡片，薄荷绿作动效色。</p>
+  <ul>
+    <li>顶部状态条：进程 / pid / 帧率 / 目标数一眼看到</li>
+    <li>开关行带副标题说明，滑杆实时数值</li>
+    <li>物资类型做成彩色胶囊，点一下开关</li>
+    <li>底部固定「启动 / 停止」，与主页视觉一致</li>
+  </ul>
+  <p style="margin-top:6px;font-size:12px;color:#6F778A">功能对标原包：人物信息、物资表、内存自瞄（开镜/开火触发）、开镜与射速调整。</p>
+</div>
+
+</body>
+</html>

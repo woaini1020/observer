@@ -1,0 +1,13 @@
+﻿# 借到 Mac 后，三步出包（照抄即可）
+
+# 1) 装编译工具（只需一次，约 2 分钟；弹窗点“安装”）
+xcode-select --install
+
+# 2) 进工程目录（把 observer 文件夹拷到桌面前先）
+cd ~/Desktop/observer
+
+# 3) 编译 + 打包
+chmod +x build.sh && ./build.sh
+#   产物: ~/Desktop/observer/Observer.tipa
+
+# 出包后把 Observer.tipa 传到手机（AirDrop / 微信文件传输），拖进 TrollStore 安装
