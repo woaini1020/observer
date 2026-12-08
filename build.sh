@@ -72,6 +72,9 @@ xcrun -sdk iphoneos swiftc \
   -import-objc-header "$ADV/Bridge.h" \
   -framework UIKit -framework Foundation -framework AVFoundation -framework IOKit \
   -framework CoreGraphics -framework Metal -framework MetalKit \
+  -framework QuartzCore -framework IOSurface -framework CoreVideo \
+  -weak_framework FrontBoard -weak_framework FrontBoardServices \
+  -weak_framework BackBoardServices -weak_framework RunningBoardServices \
   -o "$APP/$APP_NAME" \
   "${SWIFT_SOURCES[@]}" \
   "${OBJ_FILES[@]}"
