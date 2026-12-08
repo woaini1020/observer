@@ -417,15 +417,54 @@ final class CheatPanel: UIViewController {
     }
 
     @objc private func startBackgroundScan() {
+        guard let proc = runtime.proc else {
+            scanStatus.text = "请先「启动」完成 attach"
+            return
+        }
         bgTaskID = UIApplication.shared.beginBackgroundTask(withName: "obs-bg-scan") { [weak self] in
             self?.endBackgroundTask()
         }
-        scanStatus.text = "已排队：请切到游戏，6 秒后自动扫描（约 30 秒窗口）"
-        Diag.shared.log("后台扫描已排队", tag: "⏱")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
-            self?.startScan()
+        scanStatus.text = "立即开始：现在切到游戏，持续重试 25 秒"
+        Diag.shared.log("后台持续扫描开始", tag: "⏱")
+
+        let s = OffsetScanner(proc: proc)
+        scanner = s
+        scanButton.isEnabled = false
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let deadline = Date().addingTimeInterval(25)
+            var attempt = 0
+            var hits: [OffsetScanner.Hit] = []
+            while Date() < deadline {
+                attempt += 1
+                let probe = s.probeSignals(limitBytes: 96 << 20)
+                let got = !(probe.contains("http=0") && probe.contains("tencent=0"))
+                Diag.shared.log("后台第 \(attempt) 轮: \(probe)", tag: "⏱")
+                DispatchQueue.main.async {
+                    self?.scanStatus.text = "第 \(attempt) 轮 · \(probe)"
+                }
+                if got {
+                    hits = s.scanAll()
+                    break
+                }
+                Thread.sleep(forTimeInterval: 1.2)
+            }
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.endBackgroundTask()
+                self.scanButton.isEnabled = true
+                if !hits.isEmpty {
+                    self.scanStatus.text = "后台扫描成功，命中 \(hits.count) 项"
+                    for (idx, l) in self.scanLabels.enumerated() where idx < hits.count {
+                        l.text = "\(hits[idx].phase.rawValue)  0x\(String(hits[idx].address, radix: 16))  \(hits[idx].confidence)%"
+                        l.textColor = Theme.ink
+                    }
+                    self.saveButton.isEnabled = true
+                } else {
+                    self.scanStatus.text = "后台扫描未命中（\(attempt) 轮）· 游戏始终未回到前台"
+                }
+            }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 45) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 40) { [weak self] in
             self?.endBackgroundTask()
         }
     }
