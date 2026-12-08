@@ -1,6 +1,16 @@
 ﻿import Foundation
 import Darwin.Mach
 
+// iOS SDK 未导出 mach_vm_region，用 silgen 绑定
+@_silgen_name("mach_vm_region")
+private func obr_vm_region(_ targetTask: mach_port_t,
+                           _ address: UnsafeMutablePointer<mach_vm_address_t>,
+                           _ size: UnsafeMutablePointer<mach_vm_size_t>,
+                           _ flavor: vm_region_flavor_t,
+                           _ info: UnsafeMutablePointer<Int32>,
+                           _ infoCnt: UnsafeMutablePointer<mach_msg_type_number_t>,
+                           _ objectName: UnsafeMutablePointer<mach_port_t>) -> kern_return_t
+
 /// 偏移扫描器：在目标进程内存里扫特征码，自动定位 GNames / GObjects / GWorld
 ///
 /// 思路（不依赖任何版本号）：
@@ -253,7 +263,7 @@ final class OffsetScanner {
 
             let kr = withUnsafeMutablePointer(to: &info) { ip -> kern_return_t in
                 ip.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { p in
-                    mach_vm_region(proc.task, &address, &size, VM_REGION_BASIC_INFO_64, p, &count, &object)
+                    obr_vm_region(proc.task, &address, &size, VM_REGION_BASIC_INFO_64, p, &count, &object)
                 }
             }
             if kr != KERN_SUCCESS || size == 0 { break }
@@ -434,4 +444,5 @@ final class OffsetScanner {
         if m != 0 { DFM.gobjectsMaxOffset = m }
     }
 }
+
 
