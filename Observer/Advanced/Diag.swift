@@ -74,6 +74,11 @@ enum Diagnostics {
     static func run(proc: RemoteProcess) -> [CheckResult] {
         var out: [CheckResult] = []
 
+        // 进程外读取诊断（决定 out-of-process 方案是否可行）
+        for line in OffsetScanner().diagnose(proc) {
+            out.append(CheckResult(name: "探针", ok: !line.contains("FAIL"), detail: line))
+        }
+
         out.append(CheckResult(name: "attach", ok: proc.attached,
                                detail: proc.attached ? "pid \(proc.pid)" : "未连接，先点启动"))
 
@@ -284,6 +289,7 @@ enum Diagnostics {
         }
     }
 }
+
 
 
 
